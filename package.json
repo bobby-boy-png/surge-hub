@@ -1,0 +1,21 @@
+{
+  "name": "surge-hub",
+  "version": "1.0.0",
+  "description": "Event Driven Employee Lifecycle Hub",
+  "main": "index.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node src/seed.js",
+    "dev": "node --watch server.js",
+    "seed:empty": "node src/seed.js --empty"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0"
+  }
+}

@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Log in - Surge Hub</title><link rel="stylesheet" href="style.css"></head>
+<body><main><div class="card"><h2>Log in</h2>
+<input id="email" placeholder="Email"><br><input id="password" type="password" placeholder="Password"><br>
+<button id="go">Log in</button> <span id="msg" class="err"></span></div></main>
+<script src="app.js"></script>
+<script>
+document.getElementById('go').onclick = async () => {
+  const r = await api('/api/auth/login', { method: 'POST', body: { email: email.value, password: password.value } });
+  if (!r.ok) { msg.textContent = r.data.error; return; }
+  location.href = { hr: '/employees.html', it: '/dashboard.html' }[r.data.role] || '/placeholder.html';  // Sprint 2: other roles
+};
+</script></body></html>

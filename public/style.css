@@ -1,0 +1,7 @@
+body{font-family:Arial,sans-serif;margin:0;background:#f5f5f7;color:#222}
+header{background:#2b2d42;color:#fff;padding:12px 24px;display:flex;gap:20px;align-items:center}
+header a{color:#fff;text-decoration:none} header .right{margin-left:auto}
+main{max-width:900px;margin:24px auto;padding:0 16px}
+table{width:100%;border-collapse:collapse;background:#fff} th,td{border:1px solid #ddd;padding:8px;text-align:left}
+th{background:#eee} input,select,button{padding:8px;margin:4px 4px 4px 0} button{cursor:pointer}
+.err{color:#b00020} .ok{color:#0a7d33} .card{background:#fff;padding:16px;margin:12px 0;border:1px solid #ddd}

@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Employees - Surge Hub</title><link rel="stylesheet" href="style.css"></head>
+<body><header></header><main>
+<h2>Employees</h2>
+<div class="card"><h3>Add employee</h3>
+ <input id="full_name" placeholder="Full name"><input id="position" placeholder="Position"><input id="team" placeholder="Team">
+ <select id="manager_id"></select><input id="date_of_joining" type="date">
+ <button id="save">Save</button> <span id="msg"></span></div>
+<input id="search" placeholder="Search by name"> <select id="status"><option value="">All statuses</option>
+ <option>Pending</option><option>Active</option><option>On Leave</option><option>Exited</option></select>
+<table><thead><tr><th>ID</th><th>Name</th><th>Position</th><th>Team</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table>
+</main><script src="app.js"></script>
+<script>
+async function load() {
+  const r = await api(`/api/employees?search=${encodeURIComponent(search.value)}&status=${status.value}`);
+  rows.innerHTML = r.data.length ? r.data.map(e => `<tr><td>${e.id}</td><td>${e.full_name}</td><td>${e.position}</td><td>${e.team}</td><td>${e.status}</td></tr>`).join('')
+    : '<tr><td colspan="5">No employees found</td></tr>';
+  manager_id.innerHTML = '<option value="">Manager</option>' + r.data.map(e => `<option value="${e.id}">${e.full_name}</option>`).join('');
+}
+save.onclick = async () => {
+  const body = { full_name: full_name.value, position: position.value, team: team.value, manager_id: manager_id.value, date_of_joining: date_of_joining.value };
+  const r = await api('/api/employees', { method: 'POST', body });
+  msg.className = r.ok ? 'ok' : 'err';
+  msg.textContent = r.ok ? 'Employee saved' : 'Missing: ' + Object.keys(r.data.errors || {}).join(', ');
+  if (r.ok) load();
+};
+search.oninput = load; status.onchange = load;
+renderHeader().then(load);
+</script></body></html>

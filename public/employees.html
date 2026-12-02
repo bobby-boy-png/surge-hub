@@ -2,7 +2,17 @@
 <body><header></header><main>
 <h2>Employees</h2>
 <div class="card"><h3>Add employee</h3>
- <input id="full_name" placeholder="Full name"><input id="position" placeholder="Position"><input id="team" placeholder="Team">
+ <input id="full_name" placeholder="Full name">
+ <select id="position">
+  <option value="">Position</option>
+  <option>Engineering Manager</option>
+  <option>Software Engineer</option>
+  <option>QA Engineer</option>
+  <option>HR Executive</option>
+  <option>IT Administrator</option>
+  <option>Security and Audit Officer</option>
+ </select>
+ <input id="team" placeholder="Team">
  <select id="manager_id"></select><input id="date_of_joining" type="date">
  <button id="save">Save</button> <span id="msg"></span></div>
 <input id="search" placeholder="Search by name"> <select id="status"><option value="">All statuses</option>
@@ -11,10 +21,13 @@
 </main><script src="app.js"></script>
 <script>
 async function load() {
-  const r = await api(`/api/employees?search=${encodeURIComponent(search.value)}&status=${status.value}`);
+  const [r, managers] = await Promise.all([
+    api(`/api/employees?search=${encodeURIComponent(search.value)}&status=${status.value}`),
+    api('/api/employees/managers')
+  ]);
   rows.innerHTML = r.data.length ? r.data.map(e => `<tr><td>${e.id}</td><td>${e.full_name}</td><td>${e.position}</td><td>${e.team}</td><td>${e.status}</td></tr>`).join('')
     : '<tr><td colspan="5">No employees found</td></tr>';
-  manager_id.innerHTML = '<option value="">Manager</option>' + r.data.map(e => `<option value="${e.id}">${e.full_name}</option>`).join('');
+  manager_id.innerHTML = '<option value="">Manager</option>' + managers.data.map(e => `<option value="${e.id}">${e.full_name}</option>`).join('');
 }
 save.onclick = async () => {
   const body = { full_name: full_name.value, position: position.value, team: team.value, manager_id: manager_id.value, date_of_joining: date_of_joining.value };

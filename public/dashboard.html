@@ -22,22 +22,9 @@
 <script>
 renderHeader(['it']).then(async me => {
   if (!me) return;   // wrong role: renderHeader already showed "no access"
-  const r = await api('/api/dashboard');
-  if (!r.ok) { cards.innerHTML = '<div class="alert err">Could not load the dashboard.</div>'; return; }
-  const d = r.data;
-  // [label, number, colour, link filter, short explanation]
-  const items = [
-    ['Total events', d.total,      '',      '',        'Everything recorded'],
-    ['Successful',   d.successful, 'green', 'Success', 'All platforms succeeded'],
-    ['Failed',       d.failed,     'red',   'Failed',  'At least one platform failed'],
-    ['Pending',      d.pending,    'amber', 'Pending', 'Not processed by any platform yet'],
-  ];
-  cards.innerHTML = items.map(([label, value, colour, filter, hint]) => `
-    <a class="stat ${colour}" href="/events.html${filter ? '?status=' + filter : ''}">
-      <div class="label">${escapeHtml(label)}</div>
-      <div class="value">${escapeHtml(value)}</div>
-      <div class="hint">${escapeHtml(hint)}</div>
-    </a>`).join('');
+  const { data: d } = await api('/api/dashboard');
+  cards.innerHTML = [['Total events', d.total], ['Successful', d.successful], ['Failed', d.failed], ['Pending', d.pending]]
+    .map(([k, v]) => `<div class="card"><h3>${escapeHtml(k)}</h3><p style="font-size:28px;margin:0">${escapeHtml(v)}</p></div>`).join('');
 });
 </script>
 </body>

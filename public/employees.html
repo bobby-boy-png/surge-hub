@@ -20,9 +20,10 @@
 <table><thead><tr><th>ID</th><th>Name</th><th>Position</th><th>Team</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table>
 </main><script src="app.js"></script>
 <script>
+const statusFilter = document.getElementById('status');
 async function load() {
   const [r, managers] = await Promise.all([
-    api(`/api/employees?search=${encodeURIComponent(search.value)}&status=${status.value}`),
+    api(`/api/employees?search=${encodeURIComponent(search.value)}&status=${encodeURIComponent(statusFilter.value)}`),
     api('/api/employees/managers')
   ]);
   rows.innerHTML = r.data.length ? r.data.map(e => `<tr><td>${e.id}</td><td>${e.full_name}</td><td>${e.position}</td><td>${e.team}</td><td>${e.status}</td></tr>`).join('')
@@ -36,6 +37,6 @@ save.onclick = async () => {
   msg.textContent = r.ok ? 'Employee saved' : 'Missing: ' + Object.keys(r.data.errors || {}).join(', ');
   if (r.ok) load();
 };
-search.oninput = load; status.onchange = load;
+search.oninput = load; statusFilter.onchange = load;
 renderHeader().then(load);
 </script></body></html>

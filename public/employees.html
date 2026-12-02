@@ -20,30 +20,23 @@
 <table><thead><tr><th>ID</th><th>Name</th><th>Position</th><th>Team</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table>
 </main><script src="app.js"></script>
 <script>
-// Note: we must look up the status dropdown by id. Just writing `status` gives the browser's
-// built-in window.status text instead of the dropdown, and then no employees are found.
 const statusFilter = document.getElementById('status');
 async function load() {
   const [r, managers] = await Promise.all([
     api(`/api/employees?search=${encodeURIComponent(search.value)}&status=${encodeURIComponent(statusFilter.value)}`),
     api('/api/employees/managers')
   ]);
-  // escapeHtml() makes names etc. show as plain text, so they can never run as code
-  rows.innerHTML = r.data.length ? r.data.map(e => `<tr><td>${escapeHtml(e.id)}</td><td>${escapeHtml(e.full_name)}</td><td>${escapeHtml(e.position)}</td><td>${escapeHtml(e.team)}</td><td>${escapeHtml(e.status)}</td></tr>`).join('')
+  rows.innerHTML = r.data.length ? r.data.map(e => `<tr><td>${e.id}</td><td>${e.full_name}</td><td>${e.position}</td><td>${e.team}</td><td>${e.status}</td></tr>`).join('')
     : '<tr><td colspan="5">No employees found</td></tr>';
-  manager_id.innerHTML = '<option value="">Manager</option>' + managers.data.map(e => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.full_name)}</option>`).join('');
+  manager_id.innerHTML = '<option value="">Manager</option>' + managers.data.map(e => `<option value="${e.id}">${e.full_name}</option>`).join('');
 }
-// Field names as people read them, for error messages
-const LABELS = { full_name: 'Full name', position: 'Position', team: 'Team', manager_id: 'Manager', date_of_joining: 'Date of joining' };
 save.onclick = async () => {
   const body = { full_name: full_name.value, position: position.value, team: team.value, manager_id: manager_id.value, date_of_joining: date_of_joining.value };
   const r = await api('/api/employees', { method: 'POST', body });
   msg.className = r.ok ? 'ok' : 'err';
-  if (r.ok) msg.textContent = 'Employee saved';
-  else if (r.data.errors) msg.textContent = Object.entries(r.data.errors).map(([f, m]) => `${LABELS[f] || f}: ${m}`).join('. ');
-  else msg.textContent = r.data.error || 'Could not save the employee';   // e.g. 409 "already in the system"
+  msg.textContent = r.ok ? 'Employee saved' : 'Missing: ' + Object.keys(r.data.errors || {}).join(', ');
   if (r.ok) load();
 };
 search.oninput = load; statusFilter.onchange = load;
-renderHeader(['hr']).then(me => { if (me) load(); });
+renderHeader().then(load);
 </script></body></html>

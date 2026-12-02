@@ -1,18 +1,99 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Event Log - Surge Hub</title><link rel="stylesheet" href="style.css"></head>
-<body><header></header><main><h2>Event Log</h2>
-<select id="status"><option value="">All</option><option>Success</option><option>Failed</option><option>Pending</option></select>
-<table><thead><tr><th>ID</th><th>Type</th><th>Employee</th><th>Time</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table>
-<div id="detail" class="card" style="display:none"></div></main><script src="app.js"></script>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Event Log - Surge Hub</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header></header>
+<main>
+  <div class="page-head">
+    <div>
+      <h1>Event Log</h1>
+      <p>Every change in the Hub and what each platform did with it. Click an event to see the details.</p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <select id="status" aria-label="Filter by status">
+      <option value="">All events</option><option>Success</option><option>Failed</option><option>Pending</option>
+    </select>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="split">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Event</th><th>Employee</th><th>Time</th><th>Status</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <aside class="card" id="detail" aria-live="polite">
+      <h2>Event details</h2>
+      <p class="muted" style="margin:0">Select an event to see the result for each platform.</p>
+    </aside>
+  </div>
+</main>
+
+<script src="app.js"></script>
 <script>
+// Note: we must look up the status dropdown by id. Just writing `status` gives the browser's
+// built-in window.status text instead of the dropdown, and then no events are found.
+const statusFilter = document.getElementById('status');
+// The filter can come from the address, e.g. events.html?status=Failed (used by the dashboard cards)
+statusFilter.value = new URLSearchParams(location.search).get('status') || '';
+
+let selectedId = null;
+
 async function load() {
-  const r = await api('/api/events?status=' + status.value);
-  rows.innerHTML = r.data.map(e => `<tr style="cursor:pointer" onclick="show(${e.id})"><td>${e.id}</td><td>${e.type}</td><td>${e.employee}</td><td>${e.created_at}</td><td>${e.overall_status}</td></tr>`).join('');
+  const r = await api('/api/events?status=' + encodeURIComponent(statusFilter.value));
+  if (!r.ok) return;
+  count.textContent = `${r.data.length} ${r.data.length === 1 ? 'event' : 'events'}`;
+  // escapeHtml() makes names etc. show as plain text, so they can never run as code
+  rows.innerHTML = r.data.length ? r.data.map(e => `
+    <tr class="clickable${e.id === selectedId ? ' selected' : ''}" data-id="${Number(e.id)}" tabindex="0">
+      <td class="num">${escapeHtml(e.id)}</td>
+      <td>${escapeHtml(e.type)}</td>
+      <td>${escapeHtml(e.employee)}</td>
+      <td>${escapeHtml(formatDateTime(e.created_at))}</td>
+      <td>${badge(e.overall_status)}</td>
+    </tr>`).join('')
+    : `<tr><td colspan="5" class="empty">${statusFilter.value ? `No ${escapeHtml(statusFilter.value.toLowerCase())} events.` : 'No events yet.'}</td></tr>`;
 }
+
 async function show(id) {
+  selectedId = id;
+  document.querySelectorAll('#rows tr').forEach(tr => tr.classList.toggle('selected', Number(tr.dataset.id) === id));
   const r = await api('/api/events/' + id);
-  detail.style.display = 'block';
-  detail.innerHTML = `<h3>Event ${id}: ${r.data.event.type} (${r.data.event.employee})</h3>` +
-    r.data.results.map(x => `<p><strong>${x.platform}:</strong> ${x.status} ${x.message ? '<span class="err">' + x.message + '</span>' : ''}</p>`).join('');
+  if (!r.ok) { detail.innerHTML = '<h2>Event details</h2><div class="alert err">Could not load this event.</div>'; return; }
+  const { event: ev, results } = r.data;
+  detail.innerHTML = `
+    <h2>Event ${escapeHtml(ev.id)}: ${escapeHtml(ev.type)}</h2>
+    <dl class="details" style="grid-template-columns:1fr 1fr;margin-bottom:18px">
+      <div><dt>Employee</dt><dd>${escapeHtml(ev.employee)}</dd></div>
+      <div><dt>Status</dt><dd>${badge(ev.overall_status)}</dd></div>
+      <div style="grid-column:1/-1"><dt>Time</dt><dd>${escapeHtml(formatDateTime(ev.created_at))}</dd></div>
+    </dl>
+    ${results.length ? results.map(x => `
+      <div class="platform" style="flex-wrap:wrap">
+        <span class="name">${escapeHtml(x.platform)}</span>
+        ${badge(x.status)}
+        ${x.message ? `<div class="msg" style="flex-basis:100%">${escapeHtml(x.message)}</div>` : ''}
+      </div>`).join('') : '<p class="muted" style="margin:0">No platform has processed this event yet.</p>'}`;
 }
-status.onchange = load; renderHeader().then(load);
-</script></body></html>
+
+// Click a row, or focus it with Tab and press Enter, to see its details
+rows.onclick = e => { const tr = e.target.closest('tr[data-id]'); if (tr) show(Number(tr.dataset.id)); };
+rows.onkeydown = e => { const tr = e.target.closest('tr[data-id]'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(Number(tr.dataset.id)); } };
+
+statusFilter.onchange = () => {
+  // Keep the filter in the address, so a refresh or a shared link shows the same list
+  history.replaceState(null, '', statusFilter.value ? '?status=' + encodeURIComponent(statusFilter.value) : location.pathname);
+  load();
+};
+renderHeader(['it']).then(me => { if (me) load(); });
+</script>
+</body>
+</html>

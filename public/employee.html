@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Employee - Surge Hub</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header></header>
+<main>
+  <a class="back" href="/employees.html">← All employees</a>
+  <div id="content"><div class="card muted">Loading…</div></div>
+</main>
+
+<script src="app.js"></script>
+<script>
+// Shows one employee: their details, the latest event and what each platform did, and their accounts.
+// Opened as /employee.html?id=5
+const id = Number(new URLSearchParams(location.search).get('id'));
+
+async function load() {
+  if (!Number.isInteger(id) || id < 1) return notFound();
+  const [r, accounts] = await Promise.all([api('/api/employees/' + id), api('/api/mock/accounts')]);
+  if (r.status === 404) return notFound();
+  if (!r.ok) { content.innerHTML = '<div class="alert err">Could not load this employee. Please try again.</div>'; return; }
+
+  const { employee: e, latestEvent: ev, results } = r.data;
+  const myAccounts = (accounts.data || []).filter(a => a.employee_id === e.id);
+  document.title = `${e.full_name} - Surge Hub`;
+
+  // escapeHtml() makes names etc. show as plain text, so they can never run as code
+  content.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>${escapeHtml(e.full_name)} ${badge(e.status)}</h1>
+        <p>${escapeHtml(e.position)} · ${escapeHtml(e.team)}</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Details</h2>
+      <dl class="details">
+        <div><dt>Position</dt><dd>${escapeHtml(e.position)}</dd></div>
+        <div><dt>Team</dt><dd>${escapeHtml(e.team)}</dd></div>
+        <div><dt>Manager</dt><dd>${e.manager_id ? `<a href="/employee.html?id=${Number(e.manager_id)}">${escapeHtml(e.manager)}</a>` : '—'}</dd></div>
+        <div><dt>Date of joining</dt><dd>${escapeHtml(formatDate(e.date_of_joining))}</dd></div>
+        <div><dt>Work email</dt><dd>${escapeHtml(e.work_email || 'Not created yet')}</dd></div>
+        <div><dt>Employee ID</dt><dd>${escapeHtml(e.id)}</dd></div>
+      </dl>
+    </div>
+
+    <div class="card">
+      <h2>Latest event</h2>
+      ${ev ? `
+        <p style="margin:0 0 16px">${escapeHtml(ev.type)} · ${escapeHtml(formatDateTime(ev.created_at))} · ${badge(ev.overall_status)}</p>
+        ${results.length ? results.map(x => `
+          <div class="platform">
+            <span class="name">${escapeHtml(x.platform)}</span>
+            ${badge(x.status)}
+            ${x.message ? `<span class="msg">${escapeHtml(x.message)}</span>` : ''}
+          </div>`).join('') : '<p class="muted">No platform has processed this event yet.</p>'}
+        ${ev.overall_status === 'Failed' ? `<p class="muted" style="margin:14px 0 0">A platform failed, so this employee stays Pending. Retrying a failed platform comes in Sprint 2.</p>` : ''}
+      ` : '<p class="muted" style="margin:0">No events for this employee yet.</p>'}
+    </div>
+
+    <div class="card">
+      <h2>Accounts</h2>
+      ${myAccounts.length ? `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Platform</th><th>Account</th><th>Slack channels</th><th>Status</th></tr></thead>
+            <tbody>${myAccounts.map(a => `
+              <tr>
+                <td>${escapeHtml(a.platform)}</td>
+                <td>${escapeHtml(a.identifier)}</td>
+                <td>${escapeHtml(a.channels ? a.channels.split(',').join(', ') : '—')}</td>
+                <td>${badge(a.status)}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>` : '<p class="muted" style="margin:0">No accounts have been created for this employee.</p>'}
+    </div>`;
+}
+
+function notFound() {
+  content.innerHTML = `<div class="card"><h2>Employee not found</h2>
+    <p class="muted" style="margin:0">There is no employee with this ID. <a href="/employees.html">Back to all employees</a></p></div>`;
+}
+
+renderHeader(['hr']).then(me => { if (me) load(); });
+</script>
+</body>
+</html>

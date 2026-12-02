@@ -10,6 +10,9 @@ router.get('/settings', requireRole('it'), (req, res) => res.json(db.prepare('SE
 
 // POST /api/mock/Slack/fail  body: { "fail": true }
 router.post('/:platform/fail', requireRole('it'), (req, res) => {
+  // Only the platforms listed in mock_settings exist ('Google Workspace', 'Slack', 'GitHub', 'Payroll')
+  const known = db.prepare('SELECT 1 FROM mock_settings WHERE platform = ?').get(req.params.platform);
+  if (!known) return res.status(400).json({ error: `Unknown platform "${req.params.platform}"` });
   db.prepare('UPDATE mock_settings SET fail_on = ? WHERE platform = ?').run(req.body.fail ? 1 : 0, req.params.platform);
   res.json({ platform: req.params.platform, fail: !!req.body.fail });
 });

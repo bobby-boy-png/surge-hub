@@ -14,6 +14,14 @@ app.use('/api/events', require('./src/routes/events'));
 app.use('/api/dashboard', require('./src/routes/dashboard'));
 app.use('/api/mock', require('./src/routes/mock'));
 
+// Last safety net: any error that a route did not handle is answered with JSON, never an HTML error page.
+// (Express knows this is the error handler because it takes 4 arguments.)
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request body is not valid JSON' });
+  console.error(err);
+  res.status(500).json({ error: 'Something went wrong on the server' });
+});
+
 const PORT = process.env.PORT || 3000;
 if (require.main === module) app.listen(PORT, () => console.log(`Surge Hub running at http://localhost:${PORT}`));
 module.exports = app;

@@ -6,7 +6,8 @@
 <script>
 document.getElementById('go').onclick = async () => {
   const r = await api('/api/auth/login', { method: 'POST', body: { email: email.value, password: password.value } });
-  if (!r.ok) { msg.textContent = r.data.error; return; }
+  // On a wrong password we stay on this page: the message is shown and the email stays filled in.
+  if (!r.ok) { msg.textContent = r.data.error || 'Could not log in'; password.value = ''; return; }
   location.href = { hr: '/employees.html', it: '/dashboard.html' }[r.data.role] || '/placeholder.html';  // Sprint 2: other roles
 };
 </script></body></html>

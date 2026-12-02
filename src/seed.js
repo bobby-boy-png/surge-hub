@@ -25,7 +25,8 @@ const emps = [
   { full_name:'Kasun Fernando',         position:'IT Administrator',    team:'IT',          manager_id:null, date_of_joining:'2022-01-10', status:'Active',  work_email:'kasun.fernando@surge.test' },
   { full_name:'Dilini Jayasinghe',      position:'Security and Audit Officer', team:'Security', manager_id:null, date_of_joining:'2020-09-01', status:'Active', work_email:'dilini.jayasinghe@surge.test' },
   { full_name:'Sachini Rathnayake',     position:'Software Engineer',   team:'Engineering', manager_id:1,    date_of_joining:'2024-05-20', status:'Active',  work_email:'sachini.rathnayake@surge.test' },
-  { full_name:'Tharindu Silva',         position:'Software Engineer',   team:'Engineering', manager_id:1,    date_of_joining:'2026-12-07', status:'Pending', work_email:null },
+  // Pending because his Slack account failed (see event seed-003). His Gmail account was created, so he has a work email.
+  { full_name:'Tharindu Silva',         position:'Software Engineer',   team:'Engineering', manager_id:1,    date_of_joining:'2026-12-07', status:'Pending', work_email:'tharindu.silva@surge.test' },
   { full_name:'Sanduni Perera',         position:'HR Executive',        team:'HR',          manager_id:2,    date_of_joining:'2023-02-13', status:'On Leave',work_email:'sanduni.perera@surge.test' },
   { full_name:'Ruwan Gunasekara',       position:'QA Engineer',         team:'Engineering', manager_id:1,    date_of_joining:'2022-11-01', status:'Exited',  work_email:null },
 ];
@@ -62,8 +63,15 @@ seedEvent('seed-002','Hired',7,'2023-02-13 09:00:00',[['Google Workspace','Succe
 // A failed hire: Tharindu's Slack account failed, so he is still Pending
 seedEvent('seed-003','Hired',6,'2026-11-30 10:15:00',[['Google Workspace','Success'],['Slack','Failed','Slack account creation failed: simulated connection error']]);
 
-// Matching mock accounts
-[[5,'sachini.rathnayake','#general,#engineering'],[7,'sanduni.perera','#general,#hr'],[1,'chamara.wickramasinghe','#general,#engineering']].forEach(([id,h,ch]) => {
+// Matching mock accounts: every seeded employee who has a work email also has a Gmail and a Slack account
+[
+  [1,'chamara.wickramasinghe','#general,#engineering'],
+  [2,'nadeesha.perera','#general,#hr'],
+  [3,'kasun.fernando','#general,#it'],
+  [4,'dilini.jayasinghe','#general,#security'],
+  [5,'sachini.rathnayake','#general,#engineering'],
+  [7,'sanduni.perera','#general,#hr'],
+].forEach(([id,h,ch]) => {
   addAcct.run('Google Workspace',id,h+'@surge.test',null,'Active');
   addAcct.run('Slack',id,'@'+h,ch,'Active');
 });

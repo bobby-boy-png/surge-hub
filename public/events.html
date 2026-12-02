@@ -4,15 +4,20 @@
 <table><thead><tr><th>ID</th><th>Type</th><th>Employee</th><th>Time</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table>
 <div id="detail" class="card" style="display:none"></div></main><script src="app.js"></script>
 <script>
+// Note: we must look up the status dropdown by id. Just writing `status` gives the browser's
+// built-in window.status text instead of the dropdown, and then no events are found.
+const statusFilter = document.getElementById('status');
 async function load() {
-  const r = await api('/api/events?status=' + status.value);
-  rows.innerHTML = r.data.map(e => `<tr style="cursor:pointer" onclick="show(${e.id})"><td>${e.id}</td><td>${e.type}</td><td>${e.employee}</td><td>${e.created_at}</td><td>${e.overall_status}</td></tr>`).join('');
+  const r = await api('/api/events?status=' + encodeURIComponent(statusFilter.value));
+  // escapeHtml() makes names etc. show as plain text, so they can never run as code
+  rows.innerHTML = r.data.map(e => `<tr style="cursor:pointer" onclick="show(${Number(e.id)})"><td>${escapeHtml(e.id)}</td><td>${escapeHtml(e.type)}</td><td>${escapeHtml(e.employee)}</td><td>${escapeHtml(e.created_at)}</td><td>${escapeHtml(e.overall_status)}</td></tr>`).join('');
 }
 async function show(id) {
   const r = await api('/api/events/' + id);
+  if (!r.ok) return;
   detail.style.display = 'block';
-  detail.innerHTML = `<h3>Event ${id}: ${r.data.event.type} (${r.data.event.employee})</h3>` +
-    r.data.results.map(x => `<p><strong>${x.platform}:</strong> ${x.status} ${x.message ? '<span class="err">' + x.message + '</span>' : ''}</p>`).join('');
+  detail.innerHTML = `<h3>Event ${escapeHtml(id)}: ${escapeHtml(r.data.event.type)} (${escapeHtml(r.data.event.employee)})</h3>` +
+    r.data.results.map(x => `<p><strong>${escapeHtml(x.platform)}:</strong> ${escapeHtml(x.status)} ${x.message ? '<span class="err">' + escapeHtml(x.message) + '</span>' : ''}</p>`).join('');
 }
-status.onchange = load; renderHeader().then(load);
+statusFilter.onchange = load; renderHeader(['it']).then(me => { if (me) load(); });
 </script></body></html>

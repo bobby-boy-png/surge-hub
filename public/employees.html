@@ -1,42 +1,194 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Employees - Surge Hub</title><link rel="stylesheet" href="style.css"></head>
-<body><header></header><main>
-<h2>Employees</h2>
-<div class="card"><h3>Add employee</h3>
- <input id="full_name" placeholder="Full name">
- <select id="position">
-  <option value="">Position</option>
-  <option>Engineering Manager</option>
-  <option>Software Engineer</option>
-  <option>QA Engineer</option>
-  <option>HR Executive</option>
-  <option>IT Administrator</option>
-  <option>Security and Audit Officer</option>
- </select>
- <input id="team" placeholder="Team">
- <select id="manager_id"></select><input id="date_of_joining" type="date">
- <button id="save">Save</button> <span id="msg"></span></div>
-<input id="search" placeholder="Search by name"> <select id="status"><option value="">All statuses</option>
- <option>Pending</option><option>Active</option><option>On Leave</option><option>Exited</option></select>
-<table><thead><tr><th>ID</th><th>Name</th><th>Position</th><th>Team</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table>
-</main><script src="app.js"></script>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Employees - Surge Hub</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header></header>
+<main>
+  <div class="page-head">
+    <div>
+      <h1>Employees</h1>
+      <p>Everyone in the Hub. Adding a new hire creates their Gmail and Slack accounts automatically.</p>
+    </div>
+    <button id="toggleForm">+ Add employee</button>
+  </div>
+
+  <!-- Add employee form (hidden until "Add employee" is clicked) -->
+  <form class="card hidden" id="addForm" novalidate>
+    <h2>New hire</h2>
+    <div class="form-grid">
+      <div class="field" data-field="full_name">
+        <label for="full_name">Full name</label>
+        <input id="full_name" autocomplete="off" placeholder="e.g. Tharindu Silva">
+        <div class="field-error"></div>
+      </div>
+      <div class="field" data-field="position">
+        <label for="position">Position</label>
+        <select id="position">
+          <option value="">Choose a position</option>
+          <option>Engineering Manager</option>
+          <option>Software Engineer</option>
+          <option>QA Engineer</option>
+          <option>HR Executive</option>
+          <option>IT Administrator</option>
+          <option>Security and Audit Officer</option>
+        </select>
+        <div class="field-error"></div>
+      </div>
+      <div class="field" data-field="team">
+        <label for="team">Team</label>
+        <input id="team" list="teamList" autocomplete="off" placeholder="e.g. Engineering">
+        <datalist id="teamList"></datalist>
+        <div class="field-error"></div>
+      </div>
+      <div class="field" data-field="manager_id">
+        <label for="manager_id">Manager</label>
+        <select id="manager_id"><option value="">Loading…</option></select>
+        <div class="field-error"></div>
+      </div>
+      <div class="field" data-field="date_of_joining">
+        <label for="date_of_joining">Date of joining</label>
+        <input id="date_of_joining" type="date">
+        <div class="field-error"></div>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button type="submit" id="save">Save employee</button>
+      <button type="button" class="secondary" id="cancel">Cancel</button>
+    </div>
+  </form>
+
+  <!-- Result of the last save (success, partial failure or error) -->
+  <div id="msg" class="alert hidden" role="status" style="margin-bottom:20px"></div>
+
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Search by name" aria-label="Search by name">
+    <select id="status" aria-label="Filter by status">
+      <option value="">All statuses</option>
+      <option>Pending</option><option>Active</option><option>On Leave</option><option>Exited</option>
+    </select>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Name</th><th>Position</th><th>Team</th><th>Manager</th><th>Joined</th><th>Status</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</main>
+
+<script src="app.js"></script>
 <script>
+// Note: we must look up the status dropdown by id. Just writing `status` gives the browser's
+// built-in window.status text instead of the dropdown, and then no employees are found.
 const statusFilter = document.getElementById('status');
-async function load() {
-  const [r, managers] = await Promise.all([
-    api(`/api/employees?search=${encodeURIComponent(search.value)}&status=${encodeURIComponent(statusFilter.value)}`),
-    api('/api/employees/managers')
-  ]);
-  rows.innerHTML = r.data.length ? r.data.map(e => `<tr><td>${e.id}</td><td>${e.full_name}</td><td>${e.position}</td><td>${e.team}</td><td>${e.status}</td></tr>`).join('')
-    : '<tr><td colspan="5">No employees found</td></tr>';
-  manager_id.innerHTML = '<option value="">Manager</option>' + managers.data.map(e => `<option value="${e.id}">${e.full_name}</option>`).join('');
+
+// ---------- Employee list ----------
+let latestRequest = 0;   // if the user types fast, only the newest search result is shown
+async function loadList() {
+  const thisRequest = ++latestRequest;
+  const r = await api(`/api/employees?search=${encodeURIComponent(search.value.trim())}&status=${encodeURIComponent(statusFilter.value)}`);
+  if (thisRequest !== latestRequest || !r.ok) return;   // an older search finished late: ignore it
+
+  const list = r.data;
+  count.textContent = `${list.length} ${list.length === 1 ? 'employee' : 'employees'}`;
+  // escapeHtml() makes names etc. show as plain text, so they can never run as code
+  rows.innerHTML = list.length ? list.map(e => `
+    <tr class="clickable" data-id="${Number(e.id)}">
+      <td class="num">${escapeHtml(e.id)}</td>
+      <td><a href="/employee.html?id=${Number(e.id)}">${escapeHtml(e.full_name)}</a>
+          <span class="sub">${escapeHtml(e.work_email || 'No work email yet')}</span></td>
+      <td>${escapeHtml(e.position)}</td>
+      <td>${escapeHtml(e.team)}</td>
+      <td>${escapeHtml(e.manager || '—')}</td>
+      <td class="nowrap">${escapeHtml(formatDate(e.date_of_joining))}</td>
+      <td>${badge(e.status)}</td>
+    </tr>`).join('')
+    : `<tr><td colspan="7" class="empty">${search.value || statusFilter.value ? 'No employees match your search.' : 'No employees yet. Click "Add employee" to add the first one.'}</td></tr>`;
+
+  // Suggest existing team names in the Team field (only from the full list, not a filtered one)
+  if (!search.value && !statusFilter.value) {
+    const teams = [...new Set(list.map(e => e.team))].sort();
+    teamList.innerHTML = teams.map(t => `<option value="${escapeHtml(t)}">`).join('');
+  }
 }
-save.onclick = async () => {
-  const body = { full_name: full_name.value, position: position.value, team: team.value, manager_id: manager_id.value, date_of_joining: date_of_joining.value };
-  const r = await api('/api/employees', { method: 'POST', body });
-  msg.className = r.ok ? 'ok' : 'err';
-  msg.textContent = r.ok ? 'Employee saved' : 'Missing: ' + Object.keys(r.data.errors || {}).join(', ');
-  if (r.ok) load();
+// Clicking anywhere on a row opens that employee
+rows.onclick = e => {
+  const row = e.target.closest('tr[data-id]');
+  if (row && !e.target.closest('a')) location.href = '/employee.html?id=' + row.dataset.id;
 };
-search.oninput = load; statusFilter.onchange = load;
-renderHeader().then(load);
-</script></body></html>
+// Wait until the user stops typing for a moment before searching
+let typingTimer;
+search.oninput = () => { clearTimeout(typingTimer); typingTimer = setTimeout(loadList, 250); };
+statusFilter.onchange = loadList;
+
+// ---------- Add employee form ----------
+// Loaded once (not on every search), so a chosen manager is never wiped out.
+async function loadManagers() {
+  const r = await api('/api/employees/managers');
+  const chosen = manager_id.value;
+  manager_id.innerHTML = '<option value="">Choose a manager</option>' +
+    (r.data || []).map(m => `<option value="${Number(m.id)}">${escapeHtml(m.full_name)} · ${escapeHtml(m.position)}</option>`).join('');
+  manager_id.value = chosen;
+}
+
+function showForm(show) {
+  addForm.classList.toggle('hidden', !show);
+  toggleForm.classList.toggle('hidden', show);
+  if (show) full_name.focus();
+}
+toggleForm.onclick = () => { msg.classList.add('hidden'); showForm(true); };
+cancel.onclick = () => { addForm.reset(); clearErrors(); showForm(false); };
+
+function clearErrors() {
+  document.querySelectorAll('.field').forEach(f => { f.classList.remove('invalid'); f.querySelector('.field-error').textContent = ''; });
+}
+// Shows each server error under its own field, e.g. { team: 'Required' }
+function showErrors(errors) {
+  for (const [name, text] of Object.entries(errors)) {
+    const field = document.querySelector(`.field[data-field="${name}"]`);
+    if (!field) continue;
+    field.classList.add('invalid');
+    field.querySelector('.field-error').textContent = text;
+  }
+  const first = document.querySelector('.field.invalid input, .field.invalid select');
+  if (first) first.focus();
+}
+function showMessage(kind, html) {
+  msg.className = 'alert ' + kind;
+  msg.innerHTML = html;          // callers escape any data they put in here
+}
+
+addForm.onsubmit = async e => {
+  e.preventDefault();
+  clearErrors(); msg.classList.add('hidden');
+  const body = { full_name: full_name.value, position: position.value, team: team.value, manager_id: manager_id.value, date_of_joining: date_of_joining.value };
+  save.disabled = true; save.textContent = 'Saving…';
+  const r = await api('/api/employees', { method: 'POST', body });
+  save.disabled = false; save.textContent = 'Save employee';
+
+  if (r.status === 400 && r.data.errors) return showErrors(r.data.errors);
+  if (!r.ok) return showMessage('err', escapeHtml(r.data.error || 'Could not save the employee. Please try again.'));   // e.g. 409 duplicate
+
+  // Saved. Look at the result so HR knows whether the accounts were really created.
+  const d = (await api('/api/employees/' + r.data.id)).data;
+  const link = `<a href="/employee.html?id=${Number(r.data.id)}">View details</a>`;
+  const name = escapeHtml(d.employee.full_name);
+  const failed = d.results.filter(x => x.status === 'Failed').map(x => escapeHtml(x.platform));
+  if (failed.length) {
+    showMessage('err', `${name} was saved but is still <strong>Pending</strong>: the ${failed.join(' and ')} account could not be created. IT can see the error in the Event Log. ${link}`);
+  } else {
+    showMessage('ok', `${name} was added and is now <strong>Active</strong>. Work email: ${escapeHtml(d.employee.work_email)}. ${link}`);
+  }
+  addForm.reset(); showForm(false);
+  loadList(); loadManagers();
+};
+
+renderHeader(['hr']).then(me => { if (me) { loadList(); loadManagers(); } });
+</script>
+</body>
+</html>

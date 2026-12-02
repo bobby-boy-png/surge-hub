@@ -1,8 +1,43 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Event Log - Surge Hub</title><link rel="stylesheet" href="style.css"></head>
-<body><header></header><main><h2>Event Log</h2>
-<select id="status"><option value="">All</option><option>Success</option><option>Failed</option><option>Pending</option></select>
-<table><thead><tr><th>ID</th><th>Type</th><th>Employee</th><th>Time</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table>
-<div id="detail" class="card" style="display:none"></div></main><script src="app.js"></script>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Event Log - Surge Hub</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header></header>
+<main>
+  <div class="page-head">
+    <div>
+      <h1>Event Log</h1>
+      <p>Every change in the Hub and what each platform did with it. Click an event to see the details.</p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <select id="status" aria-label="Filter by status">
+      <option value="">All events</option><option>Success</option><option>Failed</option><option>Pending</option>
+    </select>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="split">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Event</th><th>Employee</th><th>Time</th><th>Status</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <aside class="card" id="detail" aria-live="polite">
+      <h2>Event details</h2>
+      <p class="muted" style="margin:0">Select an event to see the result for each platform.</p>
+    </aside>
+  </div>
+</main>
+
+<script src="app.js"></script>
 <script>
 // Note: we must look up the status dropdown by id. Just writing `status` gives the browser's
 // built-in window.status text instead of the dropdown, and then no events are found.
@@ -12,7 +47,10 @@ async function load() {
   // escapeHtml() makes names etc. show as plain text, so they can never run as code
   rows.innerHTML = r.data.map(e => `<tr style="cursor:pointer" onclick="show(${Number(e.id)})"><td>${escapeHtml(e.id)}</td><td>${escapeHtml(e.type)}</td><td>${escapeHtml(e.employee)}</td><td>${escapeHtml(e.created_at)}</td><td>${escapeHtml(e.overall_status)}</td></tr>`).join('');
 }
+
 async function show(id) {
+  selectedId = id;
+  document.querySelectorAll('#rows tr').forEach(tr => tr.classList.toggle('selected', Number(tr.dataset.id) === id));
   const r = await api('/api/events/' + id);
   if (!r.ok) return;
   detail.style.display = 'block';

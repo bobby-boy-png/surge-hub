@@ -24,7 +24,7 @@ router.get('/managers', requireRole('hr'), (req, res) => {
 router.get('/', requireRole('hr'), (req, res) => {
   const { search = '', status = '' } = req.query;
   const rows = db.prepare(`
-    SELECT e.id, e.full_name, e.position, e.team, e.status, e.work_email, m.full_name AS manager
+    SELECT e.id, e.full_name, e.position, e.team, e.status, e.work_email, e.date_of_joining, m.full_name AS manager
     FROM employees e LEFT JOIN employees m ON m.id = e.manager_id
     WHERE e.full_name LIKE ? AND (? = '' OR e.status = ?)
     ORDER BY e.id`).all(`%${search}%`, status, status);

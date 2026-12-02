@@ -26,14 +26,19 @@ hr@surge.test, it@surge.test, security@surge.test, manager@surge.test, employee@
 - `src/routes/`                      the API (auth, employees, events, dashboard, mock)
 - `src/services/eventService.js`     publishes an event and runs the connectors
 - `src/connectors/mockPlatforms.js`  the fake Google Workspace and Slack
-- `public/`                          the web pages (login, employees, event log, dashboard)
+- `public/`                          the web pages (login, employees, employee details, event log, dashboard)
+- `public/style.css`                 all the styling; the colours are variables at the top, so the look can be changed in one place
+- `public/app.js`                    helpers every page uses: `api()`, `escapeHtml()`, `badge()`, date formatting, the top bar
+- `public/img/surge-logo.png`        the Surge logo (swap in an SVG version for sharper display if you have one)
 
 ## Make a mock platform fail (for testing)
 Log in as IT, then send POST /api/mock/Slack/fail with body {"fail": true} (use false to switch it off).
 See the accounts the mocks created at GET /api/mock/accounts.
 
 ## Already working
-Login with roles, employee list with search and status filter, add employee (validation, Hired event, Gmail and Slack mock accounts, Pending to Active), event log with results per platform, dashboard totals.
+Login with roles, employee list with search and status filter, add employee (validation, Hired event, Gmail and Slack mock accounts, Pending to Active), employee detail page (details, latest event per platform, accounts), event log with results per platform, dashboard totals that link to the filtered event log.
+
+Times are stored in UTC and shown in each viewer's own time zone.
 
 ## Rules the app follows
 - **New hire status:** a new employee is saved as **Pending** and becomes **Active as soon as all their accounts (Gmail and Slack) are created**, even if their joining date is in the future. If any platform fails, they stay Pending.
@@ -48,6 +53,6 @@ Login with roles, employee list with search and status filter, add employee (val
 - **No GitHub or Payroll connectors.** They appear in `mock_settings` (so their failure switch can be set) but nothing calls them yet.
 
 ## TODO for the team
-- Edit employee (PUT /api/employees/:id) and an employee page in the browser (the API for the page already exists)
+- Edit employee (PUT /api/employees/:id), with an "Edit" button on the employee detail page
 - Sprint 2: exit, role and team changes, leave, GitHub and Payroll mocks, retry failed platform, duplicate and out-of-order events, audit trail and CSV export, manager/employee/security screens
 - Automated tests (for example with Jest)

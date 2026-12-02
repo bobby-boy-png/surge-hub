@@ -1,13 +1,56 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Log in - Surge Hub</title><link rel="stylesheet" href="style.css"></head>
-<body><main><div class="card"><h2>Log in</h2>
-<input id="email" placeholder="Email"><br><input id="password" type="password" placeholder="Password"><br>
-<button id="go">Log in</button> <span id="msg" class="err"></span></div></main>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in - Surge Hub</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="login">
+  <div class="login-box">
+    <img class="logo" src="/img/surge-logo.png" alt="Surge">
+    <!-- A real <form>, so pressing Enter in either field logs in -->
+    <form class="card" id="loginForm" novalidate>
+      <h2>Log in to Surge Hub</h2>
+      <div class="field">
+        <label for="email">Work email</label>
+        <input id="email" type="email" autocomplete="username" placeholder="name@surge.test" autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password">
+      </div>
+      <button type="submit" id="go">Log in</button>
+      <div id="msg" class="alert err hidden" role="alert"></div>
+    </form>
+    <p class="foot">Employee Lifecycle Hub</p>
+  </div>
+
 <script src="app.js"></script>
 <script>
-document.getElementById('go').onclick = async () => {
-  const r = await api('/api/auth/login', { method: 'POST', body: { email: email.value, password: password.value } });
-  // On a wrong password we stay on this page: the message is shown and the email stays filled in.
-  if (!r.ok) { msg.textContent = r.data.error || 'Could not log in'; password.value = ''; return; }
-  location.href = { hr: '/employees.html', it: '/dashboard.html' }[r.data.role] || '/placeholder.html';  // Sprint 2: other roles
+// Already logged in? Go straight to your home page.
+api('/api/auth/me').then(r => { if (r.data && r.data.role) location.href = homeFor(r.data.role); });
+
+loginForm.onsubmit = async e => {
+  e.preventDefault();                       // stop the browser reloading the page
+  msg.classList.add('hidden');
+  if (!email.value.trim() || !password.value) {
+    msg.textContent = 'Please enter your email and password.';
+    msg.classList.remove('hidden');
+    return;
+  }
+  go.disabled = true; go.textContent = 'Logging in…';
+  const r = await api('/api/auth/login', { method: 'POST', body: { email: email.value.trim(), password: password.value } });
+  if (!r.ok) {
+    // Stay on this page: show the message, keep the email, clear the password.
+    msg.textContent = r.data.error || 'Could not log in';
+    msg.classList.remove('hidden');
+    password.value = ''; password.focus();
+    go.disabled = false; go.textContent = 'Log in';
+    return;
+  }
+  location.href = homeFor(r.data.role);
 };
-</script></body></html>
+</script>
+</body>
+</html>

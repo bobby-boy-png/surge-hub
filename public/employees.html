@@ -89,10 +89,28 @@ const statusFilter = document.getElementById('status');
 
 // ---------- Employee list ----------
 let latestRequest = 0;   // if the user types fast, only the newest search result is shown
+// Shown in the table when the list cannot be loaded, so the page never sits on "Loading…" forever
+function showListError(text) {
+  count.textContent = '';
+  rows.innerHTML = `<tr><td colspan="7" class="empty"><span style="color:var(--red)">${escapeHtml(text)}</span><br>
+    <button type="button" class="secondary" style="margin-top:12px" onclick="location.reload()">Reload the page</button></td></tr>`;
+}
+
 async function loadList() {
+  try {
+    await drawList();
+  } catch (err) {
+    // A bug in this page or app.js (often an old app.js still cached by the browser)
+    console.error(err);
+    showListError('Something went wrong while showing the employees.');
+  }
+}
+
+async function drawList() {
   const thisRequest = ++latestRequest;
   const r = await api(`/api/employees?search=${encodeURIComponent(search.value.trim())}&status=${encodeURIComponent(statusFilter.value)}`);
-  if (thisRequest !== latestRequest || !r.ok) return;   // an older search finished late: ignore it
+  if (thisRequest !== latestRequest) return;   // an older search finished late: ignore it
+  if (!r.ok) return showListError(r.data.error || `Could not load the employees (error ${r.status}).`);
 
   const list = r.data;
   count.textContent = `${list.length} ${list.length === 1 ? 'employee' : 'employees'}`;

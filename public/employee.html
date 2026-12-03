@@ -26,6 +26,7 @@ async function load() {
   if (!r.ok) { content.innerHTML = '<div class="alert err">Could not load this employee. Please try again.</div>'; return; }
 
   const { employee: e, latestEvent: ev, results } = r.data;
+  employee = e;
   const myAccounts = (accounts.data || []).filter(a => a.employee_id === e.id);
   document.title = `${e.full_name} - Surge Hub`;
 
@@ -38,17 +39,8 @@ async function load() {
       </div>
     </div>
 
-    <div class="card">
-      <h2>Details</h2>
-      <dl class="details">
-        <div><dt>Position</dt><dd>${escapeHtml(e.position)}</dd></div>
-        <div><dt>Team</dt><dd>${escapeHtml(e.team)}</dd></div>
-        <div><dt>Manager</dt><dd>${e.manager_id ? `<a href="/employee.html?id=${Number(e.manager_id)}">${escapeHtml(e.manager)}</a>` : '—'}</dd></div>
-        <div><dt>Date of joining</dt><dd>${escapeHtml(formatDate(e.date_of_joining))}</dd></div>
-        <div><dt>Work email</dt><dd>${escapeHtml(e.work_email || 'Not created yet')}</dd></div>
-        <div><dt>Employee ID</dt><dd>${escapeHtml(e.id)}</dd></div>
-      </dl>
-    </div>
+    <div id="saved" class="alert ok hidden" role="status" style="margin-bottom:20px"></div>
+    <div class="card" id="detailsCard"></div>
 
     <div class="card">
       <h2>Latest event</h2>
@@ -81,6 +73,120 @@ async function load() {
           </table>
         </div>` : '<p class="muted" style="margin:0">No accounts have been created for this employee.</p>'}
     </div>`;
+  showDetails();
+}
+
+// ---------- Details card: shown as text, or as the Edit form ----------
+let employee = null;   // the employee as last loaded from the server
+
+function showDetails() {
+  const e = employee;
+  detailsCard.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+      <h2>Details</h2>
+      ${e.status !== 'Exited' ? '<button type="button" class="secondary" id="editBtn">Edit</button>' : ''}
+    </div>
+    <dl class="details">
+      <div><dt>Position</dt><dd>${escapeHtml(e.position)}</dd></div>
+      <div><dt>Team</dt><dd>${escapeHtml(e.team)}</dd></div>
+      <div><dt>Manager</dt><dd>${e.manager_id ? `<a href="/employee.html?id=${Number(e.manager_id)}">${escapeHtml(e.manager)}</a>` : '—'}</dd></div>
+      <div><dt>Date of joining</dt><dd>${escapeHtml(formatDate(e.date_of_joining))}</dd></div>
+      <div><dt>Work email</dt><dd>${escapeHtml(e.work_email || 'Not created yet')}</dd></div>
+      <div><dt>Employee ID</dt><dd>${escapeHtml(e.id)}</dd></div>
+    </dl>`;
+  if (document.getElementById('editBtn')) editBtn.onclick = showEditForm;
+}
+
+const POSITIONS = ['Engineering Manager', 'Software Engineer', 'QA Engineer', 'HR Executive', 'IT Administrator', 'Security and Audit Officer'];
+
+// An <option>, selected if it is the current value
+const option = (value, text, current) =>
+  `<option value="${escapeHtml(value)}"${String(value) === String(current) ? ' selected' : ''}>${escapeHtml(text)}</option>`;
+
+async function showEditForm() {
+  const e = employee;
+  saved.classList.add('hidden');
+  detailsCard.innerHTML = '<h2>Edit details</h2><p class="muted" style="margin:0">Loading…</p>';
+
+  // Managers to choose from: everyone on the managers list except this employee,
+  // plus the current manager even if they are no longer on that list (for example On Leave).
+  const managers = ((await api('/api/employees/managers')).data || []).filter(m => m.id !== e.id);
+  if (e.manager_id && !managers.some(m => m.id === e.manager_id)) managers.unshift({ id: e.manager_id, full_name: e.manager, position: 'current manager' });
+  // Keep the current position selectable even if it is not one of the usual ones
+  const positions = POSITIONS.includes(e.position) ? POSITIONS : [e.position, ...POSITIONS];
+
+  detailsCard.innerHTML = `
+    <form id="editForm" novalidate>
+      <h2>Edit details</h2>
+      <p class="muted" style="margin:-6px 0 16px">The name cannot be changed here, because their accounts are named after it.</p>
+      <div class="form-grid">
+        <div class="field" data-field="position">
+          <label for="position">Position</label>
+          <select id="position">${positions.map(p => option(p, p, e.position)).join('')}</select>
+          <div class="field-error"></div>
+        </div>
+        <div class="field" data-field="team">
+          <label for="team">Team</label>
+          <input id="team" value="${escapeHtml(e.team)}" autocomplete="off">
+          <div class="field-error"></div>
+        </div>
+        <div class="field" data-field="manager_id">
+          <label for="manager_id">Manager</label>
+          <select id="manager_id">
+            <option value="">Choose a manager</option>
+            ${managers.map(m => option(m.id, `${m.full_name} · ${m.position}`, e.manager_id)).join('')}
+          </select>
+          <div class="field-error"></div>
+        </div>
+        <div class="field" data-field="date_of_joining">
+          <label for="date_of_joining">Date of joining</label>
+          <input id="date_of_joining" type="date" value="${escapeHtml(e.date_of_joining)}">
+          <div class="field-error"></div>
+        </div>
+      </div>
+      <p class="muted" style="font-size:13px;margin:12px 0 0">Changing the team does not change their Slack channel yet; that comes in Sprint 2.</p>
+      <div id="editMsg" class="alert err hidden" role="alert" style="margin-top:14px"></div>
+      <div class="form-actions">
+        <button type="submit" id="saveBtn">Save changes</button>
+        <button type="button" class="secondary" id="cancelBtn">Cancel</button>
+      </div>
+    </form>`;
+  position.focus();
+  cancelBtn.onclick = showDetails;
+  editForm.onsubmit = saveEdit;
+}
+
+const LABELS = { position: 'Position', team: 'Team', manager_id: 'Manager', date_of_joining: 'Date of joining' };
+
+async function saveEdit(ev) {
+  ev.preventDefault();
+  document.querySelectorAll('#editForm .field').forEach(f => { f.classList.remove('invalid'); f.querySelector('.field-error').textContent = ''; });
+  editMsg.classList.add('hidden');
+
+  const body = { position: position.value, team: team.value, manager_id: manager_id.value, date_of_joining: date_of_joining.value };
+  saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
+  const r = await api('/api/employees/' + employee.id, { method: 'PUT', body });
+  saveBtn.disabled = false; saveBtn.textContent = 'Save changes';
+
+  if (r.status === 400 && r.data.errors) {
+    // Show each error under its own field
+    for (const [name, text] of Object.entries(r.data.errors)) {
+      const field = document.querySelector(`#editForm .field[data-field="${name}"]`);
+      if (field) { field.classList.add('invalid'); field.querySelector('.field-error').textContent = text; }
+    }
+    const first = document.querySelector('#editForm .field.invalid input, #editForm .field.invalid select');
+    if (first) first.focus();
+    return;
+  }
+  if (!r.ok) { editMsg.textContent = r.data.error || 'Could not save the changes. Please try again.'; editMsg.classList.remove('hidden'); return; }
+
+  // Saved: reload everything, then say what changed
+  const changed = r.data.changed.map(f => LABELS[f]);
+  await load();
+  saved.textContent = changed.length
+    ? `${changed.join(', ')} updated.` + (r.data.changed.includes('team') ? ' Their Slack channel was not changed (Sprint 2).' : '')
+    : 'Nothing was changed.';
+  saved.classList.remove('hidden');
 }
 
 function notFound() {

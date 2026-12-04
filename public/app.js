@@ -53,7 +53,7 @@ function formatDate(isoDate) {
 }
 
 // Draws the top bar. If allowedRoles is given and the user's role is not in it,
-// shows "You do not have access to this page" and returns null, so the page knows not to load its data.
+// shows "Access denied" and returns null, so the page knows not to load its data.
 async function renderHeader(allowedRoles) {
   const { data: me } = await api('/api/auth/me');
   if (!me) { location.href = '/index.html'; return null; }
@@ -79,7 +79,7 @@ async function renderHeader(allowedRoles) {
   if (allowedRoles && !allowedRoles.includes(me.role)) {
     document.querySelector('main').innerHTML = `
       <div class="card">
-        <h2>You do not have access to this page</h2>
+        <h2>Access denied</h2>
         <p class="muted">This page is for a different role. <a href="${homeFor(me.role)}">Go to your home page</a></p>
       </div>`;
     return null;

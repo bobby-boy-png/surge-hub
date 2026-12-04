@@ -97,7 +97,8 @@ function showDetails() {
   if (document.getElementById('editBtn')) editBtn.onclick = showEditForm;
 }
 
-const POSITIONS = ['Engineering Manager', 'Software Engineer', 'QA Engineer', 'HR Executive', 'IT Administrator', 'Security and Audit Officer'];
+// Suggestions for the Position field (any other position can be typed in)
+const POSITIONS = ['Engineering Manager', 'Software Engineer', 'Senior Software Engineer', 'QA Engineer', 'HR Executive', 'IT Administrator', 'Security and Audit Officer'];
 
 // An <option>, selected if it is the current value
 const option = (value, text, current) =>
@@ -112,8 +113,6 @@ async function showEditForm() {
   // plus the current manager even if they are no longer on that list (for example On Leave).
   const managers = ((await api('/api/employees/managers')).data || []).filter(m => m.id !== e.id);
   if (e.manager_id && !managers.some(m => m.id === e.manager_id)) managers.unshift({ id: e.manager_id, full_name: e.manager, position: 'current manager' });
-  // Keep the current position selectable even if it is not one of the usual ones
-  const positions = POSITIONS.includes(e.position) ? POSITIONS : [e.position, ...POSITIONS];
 
   detailsCard.innerHTML = `
     <form id="editForm" novalidate>
@@ -122,7 +121,8 @@ async function showEditForm() {
       <div class="form-grid">
         <div class="field" data-field="position">
           <label for="position">Position</label>
-          <select id="position">${positions.map(p => option(p, p, e.position)).join('')}</select>
+          <input id="position" list="positionList" value="${escapeHtml(e.position)}" autocomplete="off">
+          <datalist id="positionList">${POSITIONS.map(p => `<option value="${escapeHtml(p)}">`).join('')}</datalist>
           <div class="field-error"></div>
         </div>
         <div class="field" data-field="team">

@@ -5,18 +5,12 @@ const { publishEvent } = require('../services/eventService');
 const { slackChannel } = require('../connectors/mockPlatforms');
 
 // GET /api/employees/managers
+// Anyone who is Active can be chosen as a manager (for example an HR Executive can manage HR staff).
 router.get('/managers', requireRole('hr'), (req, res) => {
   const rows = db.prepare(`
-    SELECT DISTINCT e.id, e.full_name, e.position, e.team
-    FROM employees e
-    LEFT JOIN users u ON u.employee_id = e.id
-    WHERE e.status = 'Active'
-      AND (
-        u.role = 'manager'
-        OR LOWER(e.position) LIKE '%manager%'
-        OR EXISTS (SELECT 1 FROM employees report WHERE report.manager_id = e.id)
-      )
-    ORDER BY e.full_name`).all();
+    SELECT id, full_name, position, team FROM employees
+    WHERE status = 'Active'
+    ORDER BY full_name`).all();
   res.json(rows);
 });
 

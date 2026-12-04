@@ -25,7 +25,7 @@ These are **test accounts with a published password**. Do not put the app on a p
 
 ### Useful commands
 - `npm run seed`        reset the database to the dummy data (**deletes everything** in it first)
-- `npm run seed:empty`  reset to only the 5 logins, no employees (use this before the manual test cases)
+- `npm run seed:empty`  reset to only the 5 logins and the 5 staff behind them (with their Gmail and Slack accounts), no events and no new hires (use this before the manual test cases)
 - `npm run dev`         restart automatically when you change a file
 
 ### Settings (environment variables)
@@ -35,7 +35,7 @@ These are **test accounts with a published password**. Do not put the app on a p
 ## What each role can do
 **HR** (Employees page)
 - See all employees, search by name, filter by status (Pending, Active, On Leave, Exited).
-- Add a new hire: full name, position, team, manager and date of joining. Each field shows its own error if it is missing or wrong. After saving, a message says whether the person became Active or is still Pending (and which platform failed).
+- Add a new hire: full name, position, team, manager and date of joining. Position and team are free text, with suggestions; any Active employee can be chosen as the manager. Each field shows its own error if it is missing or wrong. After saving, a message says whether the person became Active or is still Pending (and which platform failed).
 - Open an employee to see their details, the latest event with the result per platform (and the error message if one failed), and the Gmail and Slack accounts created for them.
 - Edit an employee's position, team, manager and date of joining (the **Edit** button on the employee page). The form uses the same checks as adding a hire, and after saving a message says which fields changed.
 
@@ -46,7 +46,7 @@ These are **test accounts with a published password**. Do not put the app on a p
 
 **Manager, Employee, Security:** can log in, but only see a welcome page for now.
 
-Opening a page for another role shows "You do not have access to this page" with a link to your own home page. Times are stored in UTC and shown in each viewer's own time zone.
+Opening a page for another role shows "Access denied" with a link to your own home page. Times are stored in UTC and shown in each viewer's own time zone.
 
 ## Rules the app follows
 - **New hire status:** a new employee is saved as **Pending** and becomes **Active as soon as all their accounts (Gmail and Slack) are created**, even if their joining date is in the future. If any platform fails, they stay Pending.
@@ -107,7 +107,7 @@ Then add a new hire as HR: they stay Pending, the event shows as Failed, and the
 ### Known issues (found in review, not fixed yet)
 - A request without a JSON body to `POST /api/auth/login` or `POST /api/mock/:platform/fail` returns a 500 error instead of a 400.
 - An unknown `/api/...` address returns an HTML "not found" page instead of JSON.
-- The manager dropdown only lists Active managers, but the API also accepts Pending and On Leave employees as a manager.
+- The manager dropdown only lists Active employees, but the API also accepts Pending and On Leave employees as a manager.
 - Name search treats `%` and `_` as wildcards (searching `%` matches everyone).
 - Adding a hire is not all-or-nothing: if the server crashes halfway, an employee can exist without an event.
 - The seeded dummy events have local-looking times stored as UTC, so they show 5½ hours later than intended in Sri Lanka. Events created in the app show the correct time.

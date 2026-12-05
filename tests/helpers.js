@@ -81,4 +81,30 @@ function newHire(changes = {}) {
   return { full_name: 'Tharindu Silva', position: 'Software Engineer', team: 'Engineering', manager_id: 1, date_of_joining: '2026-12-07', ...changes };
 }
 
-module.exports = { startApp, resetSwitches, setFail, client, loginAs, newHire, ROOT };
+// ---------- Checks on the page code ----------
+// The tests run without a browser, so what a page shows is checked by reading the page code in public/.
+const readPublic = file => fs.readFileSync(path.join(ROOT, 'public', file), 'utf8');
+
+// The home page the login page sends a role to (homeFor() in public/app.js)
+function homeFor(role) {
+  const code = readPublic('app.js').match(/function homeFor\(role\) \{[\s\S]*?\n\}/)[0];
+  return new Function(code + '; return homeFor;')()(role);
+}
+
+// The menu links a role sees, e.g. ['Dashboard', 'Event Log'] (renderHeader() in public/app.js)
+function menuFor(role) {
+  const literal = readPublic('app.js').match(/const links = (\{[\s\S]*?\})\[me\.role\]/)[1];
+  const links = new Function('return ' + literal)()[role] || [];
+  return links.map(([, text]) => text);
+}
+
+// The roles a page lets in, from its renderHeader([...]) call, e.g. pageRoles('dashboard.html') -> ['it']
+function pageRoles(file) {
+  const m = readPublic(file).match(/renderHeader\(\[([^\]]*)\]\)/);
+  return m ? [...m[1].matchAll(/'([a-z]+)'/g)].map(x => x[1]) : [];
+}
+
+// Writes the "Actual result" line under a test in the output, like the Actual result column in the document
+function actual(t, text) { t.diagnostic('Actual: ' + text); }
+
+module.exports = { startApp, resetSwitches, setFail, client, loginAs, newHire, ROOT, readPublic, homeFor, menuFor, pageRoles, actual };

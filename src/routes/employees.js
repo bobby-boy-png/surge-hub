@@ -5,18 +5,12 @@ const { publishEvent } = require('../services/eventService');
 const { slackChannel } = require('../connectors/mockPlatforms');
 
 // GET /api/employees/managers
+// Anyone who is Active can be chosen as a manager (for example an HR Executive can manage HR staff).
 router.get('/managers', requireRole('hr'), (req, res) => {
   const rows = db.prepare(`
-    SELECT DISTINCT e.id, e.full_name, e.position, e.team
-    FROM employees e
-    LEFT JOIN users u ON u.employee_id = e.id
-    WHERE e.status = 'Active'
-      AND (
-        u.role = 'manager'
-        OR LOWER(e.position) LIKE '%manager%'
-        OR EXISTS (SELECT 1 FROM employees report WHERE report.manager_id = e.id)
-      )
-    ORDER BY e.full_name`).all();
+    SELECT id, full_name, position, team FROM employees
+    WHERE status = 'Active'
+    ORDER BY full_name`).all();
   res.json(rows);
 });
 
@@ -51,7 +45,7 @@ function isRealDate(text) {
   return !isNaN(d) && d.toISOString().slice(0, 10) === text;
 }
 
-// Checks the employee form. Used by POST now and by the PUT (edit) route later.
+// Checks the employee form. Used by POST (add) and PUT (edit).
 // Returns { errors, values }: errors is empty when everything is fine, values holds the trimmed data.
 function validateEmployee(body) {
   body = body || {};
@@ -106,7 +100,50 @@ router.post('/', requireRole('hr'), (req, res) => {
   res.status(201).json({ id, eventId });
 });
 
-// TODO (Sprint 1): PUT /api/employees/:id to edit position, team, manager and date of joining.
-// Use validateEmployee(req.body) for the checks, the same way POST does.
+// True if making managerId the manager of employeeId would create a loop:
+// the employee themself, or someone who (directly or further up) already reports to the employee.
+function createsManagerLoop(employeeId, managerId) {
+  const managerOf = db.prepare('SELECT manager_id FROM employees WHERE id = ?');
+  let current = managerId;
+  for (let steps = 0; current && steps < 1000; steps++) {   // 1000 = safety limit if old data already has a loop
+    if (current === employeeId) return true;
+    current = managerOf.get(current)?.manager_id;
+  }
+  return false;
+}
+
+// PUT /api/employees/:id  (HR edits position, team, manager and date of joining)
+// body: { position, team, manager_id, date_of_joining }
+// The full name cannot be changed here, because the Gmail, Slack, ... accounts are named after it.
+// Sprint 1 only updates the employee record: a new team does not change their Slack channel yet (Sprint 2).
+router.put('/:id', requireRole('hr'), (req, res) => {
+  const employee = db.prepare('SELECT * FROM employees WHERE id = ?').get(req.params.id);
+  if (!employee) return res.status(404).json({ error: 'Employee not found' });
+  if (employee.status === 'Exited') return res.status(409).json({ error: `${employee.full_name} has left the company, so their details cannot be changed.` });
+
+  // Same checks as adding a hire. The name is taken from the record, so it is never changed.
+  const { errors, values: v } = validateEmployee({ ...(req.body || {}), full_name: employee.full_name });
+  if (!errors.manager_id && createsManagerLoop(employee.id, v.manager_id)) {
+    errors.manager_id = v.manager_id === employee.id
+      ? 'An employee cannot be their own manager'
+      : 'This person reports to this employee, so they cannot also be their manager';
+  }
+  if (Object.keys(errors).length) return res.status(400).json({ errors });   // nothing changed
+
+  // The same "no duplicate person" rule as adding: no OTHER employee may have the same name, team and joining date.
+  const clash = db.prepare(`SELECT id FROM employees
+    WHERE id != ? AND LOWER(full_name) = LOWER(?) AND LOWER(team) = LOWER(?) AND date_of_joining = ?`)
+    .get(employee.id, employee.full_name, v.team, v.date_of_joining);
+  if (clash) return res.status(409).json({
+    error: `Employee ${clash.id} already has the same name, team and joining date. Nothing was changed.`,
+  });
+
+  db.prepare('UPDATE employees SET position = ?, team = ?, manager_id = ?, date_of_joining = ? WHERE id = ?')
+    .run(v.position, v.team, v.manager_id, v.date_of_joining, employee.id);
+
+  // Tell the page which fields really changed, so it can show "Position and team updated".
+  const changed = ['position', 'team', 'manager_id', 'date_of_joining'].filter(f => String(employee[f]) !== String(v[f]));
+  res.json({ id: employee.id, changed });
+});
 
 module.exports = router;

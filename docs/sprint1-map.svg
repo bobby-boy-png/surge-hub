@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="880" viewBox="0 0 2000 880" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
+    </marker>
+    <marker id="arrowBold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
+    </marker>
+    <style>
+      .actor { fill: #e6ecfa; stroke: #222; stroke-width: 2.5; }
+      .actorText { font-size: 19px; font-weight: 700; fill: #222; text-anchor: middle; }
+      .box { fill: #fff; stroke: #222; stroke-width: 2.5; }
+      .boxText { font-size: 17px; fill: #222; text-anchor: middle; }
+      .diamond { fill: #fdf4d3; stroke: #222; stroke-width: 2.5; }
+      .label { font-size: 14px; font-style: italic; fill: #555; }
+      .line { stroke: #222; stroke-width: 2; fill: none; }
+      .bold { stroke: #222; stroke-width: 4.5; fill: none; }
+      .dashed { stroke: #222; stroke-width: 2; fill: none; stroke-dasharray: 7 6; }
+      .lane { stroke: #9a9a9a; stroke-width: 2; fill: none; }
+      .laneDashed { stroke: #9a9a9a; stroke-width: 2; fill: none; stroke-dasharray: 7 6; }
+    </style>
+  </defs>
+
+  <rect width="2000" height="880" fill="#fff"/>
+
+  <!-- Title -->
+  <text x="37" y="60" font-size="28" font-weight="700" fill="#111">Map of Sprint 1: Event Driven Employee Lifecycle Hub</text>
+  <text x="37" y="92" font-size="17" fill="#666">Actors (left) → steps (middle) → ending (right). Bold line = best path (hire). Shows only what Sprint 1 built.</text>
+
+  <!-- ================= HR (hire) lane: y = 185 ================= -->
+  <rect class="actor" x="37" y="155" width="185" height="60" rx="30"/>
+  <text class="actorText" x="129.5" y="192">HR (hire)</text>
+  <line class="bold" x1="222" y1="185" x2="243" y2="185" marker-end="url(#arrowBold)"/>
+
+  <rect class="box" x="245" y="149" width="170" height="72" rx="8"/>
+  <text class="boxText" x="330" y="180">Add employee<tspan x="330" dy="21">(5 fields)</tspan></text>
+  <line class="bold" x1="415" y1="185" x2="438" y2="185" marker-end="url(#arrowBold)"/>
+
+  <polygon class="diamond" points="520,133 600,185 520,237 440,185"/>
+  <text class="boxText" x="520" y="181">Valid and</text>
+  <text class="boxText" x="520" y="202">new?</text>
+  <text class="label" x="603" y="170">yes</text>
+  <line class="bold" x1="600" y1="185" x2="628" y2="185" marker-end="url(#arrowBold)"/>
+
+  <rect class="box" x="630" y="149" width="170" height="72" rx="8"/>
+  <text class="boxText" x="715" y="180">"Hired" event<tspan x="715" dy="21">(saved as Pending)</tspan></text>
+  <line class="bold" x1="800" y1="185" x2="828" y2="185" marker-end="url(#arrowBold)"/>
+
+  <rect class="box" x="830" y="149" width="170" height="72" rx="8"/>
+  <text class="boxText" x="915" y="180">Connectors run<tspan x="915" dy="21">Gmail, Slack</tspan></text>
+  <line class="bold" x1="1000" y1="185" x2="1028" y2="185" marker-end="url(#arrowBold)"/>
+
+  <rect class="box" x="1030" y="149" width="170" height="72" rx="8"/>
+  <text class="boxText" x="1115" y="180">Result for<tspan x="1115" dy="21">each tool</tspan></text>
+  <line class="bold" x1="1200" y1="185" x2="1223" y2="185" marker-end="url(#arrowBold)"/>
+
+  <polygon class="diamond" points="1305,133 1385,185 1305,237 1225,185"/>
+  <text class="boxText" x="1305" y="191">All ok?</text>
+  <text class="label" x="1390" y="170">yes</text>
+  <line class="bold" x1="1385" y1="185" x2="1418" y2="185" marker-end="url(#arrowBold)"/>
+
+  <rect class="box" x="1420" y="149" width="170" height="72" rx="8"/>
+  <text class="boxText" x="1505" y="191">Status Active</text>
+  <line class="bold" x1="1590" y1="185" x2="1638" y2="185" marker-end="url(#arrowBold)"/>
+
+  <!-- "Valid and new?" no: form error, nothing saved; HR fixes the form -->
+  <line class="line" x1="520" y1="237" x2="520" y2="320" marker-end="url(#arrowBold)"/>
+  <text class="label" x="530" y="268">no</text>
+  <rect class="box" x="420" y="322" width="200" height="86" rx="8"/>
+  <text class="boxText" x="520" y="352">Error shown,<tspan x="520" dy="21">nothing saved</tspan><tspan x="520" dy="21" font-size="14" fill="#555">(invalid field or same person)</tspan></text>
+  <path class="dashed" d="M420,365 H330 V223" marker-end="url(#arrow)"/>
+  <text class="label" x="340" y="352">HR fixes</text>
+
+  <!-- "All ok?" no: stays Pending -->
+  <line class="line" x1="1305" y1="237" x2="1305" y2="320" marker-end="url(#arrowBold)"/>
+  <text class="label" x="1315" y="268">no</text>
+  <rect class="box" x="1200" y="322" width="210" height="86" rx="8"/>
+  <text class="boxText" x="1305" y="352">Stays Pending<tspan x="1305" dy="21" font-size="14" fill="#555">(keeps work email</tspan><tspan x="1305" dy="18" font-size="14" fill="#555">if Gmail succeeded)</tspan></text>
+
+  <!-- ================= IT lane: y = 555 ================= -->
+  <rect class="actor" x="37" y="525" width="185" height="60" rx="30"/>
+  <text class="actorText" x="129.5" y="562">IT</text>
+  <line class="laneDashed" x1="222" y1="555" x2="1197" y2="555" marker-end="url(#arrow)"/>
+
+  <line class="line" x1="1305" y1="408" x2="1305" y2="517" marker-end="url(#arrowBold)"/>
+  <rect class="box" x="1200" y="519" width="210" height="72" rx="8"/>
+  <text class="boxText" x="1305" y="550">See failure + error<tspan x="1305" dy="21" font-size="14" fill="#555">(Dashboard, Event Log)</tspan></text>
+  <line class="line" x1="1410" y1="555" x2="1638" y2="555" marker-end="url(#arrow)"/>
+
+  <!-- ================= Other roles lane: y = 740 ================= -->
+  <rect class="actor" x="37" y="710" width="185" height="60" rx="30"/>
+  <text class="actorText" x="129.5" y="736" style="font-size:15px">Manager,<tspan x="129.5" dy="19">Employee, Security</tspan></text>
+  <line class="lane" x1="222" y1="740" x2="1418" y2="740" marker-end="url(#arrow)"/>
+  <rect class="box" x="1420" y="704" width="170" height="72" rx="8"/>
+  <text class="boxText" x="1505" y="735">Log in, see a<tspan x="1505" dy="21">welcome page</tspan></text>
+  <line class="line" x1="1590" y1="740" x2="1638" y2="740" marker-end="url(#arrow)"/>
+
+  <!-- ================= Ending ================= -->
+  <rect x="1640" y="117" width="310" height="700" rx="12" fill="#d2e5fa" stroke="#222" stroke-width="2.5"/>
+  <text x="1795" y="410" font-size="27" font-weight="700" fill="#111" text-anchor="middle">ENDING</text>
+  <text x="1795" y="460" font-size="19" fill="#222" text-anchor="middle">A new starter gets their
+    <tspan x="1795" dy="28">Gmail and Slack accounts</tspan>
+    <tspan x="1795" dy="28">as soon as HR adds them,</tspan>
+    <tspan x="1795" dy="28">and every hire and each</tspan>
+    <tspan x="1795" dy="28">tool's result is recorded.</tspan></text>
+</svg>

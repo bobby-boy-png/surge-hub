@@ -28,15 +28,13 @@
       </div>
       <div class="field" data-field="position">
         <label for="position">Position</label>
-        <select id="position">
-          <option value="">Choose a position</option>
-          <option>Engineering Manager</option>
-          <option>Software Engineer</option>
-          <option>QA Engineer</option>
-          <option>HR Executive</option>
-          <option>IT Administrator</option>
-          <option>Security and Audit Officer</option>
-        </select>
+        <!-- Free text, so any position can be entered; the list only gives suggestions -->
+        <input id="position" list="positionList" autocomplete="off" placeholder="e.g. Software Engineer">
+        <datalist id="positionList">
+          <option value="Engineering Manager"><option value="Software Engineer"><option value="Senior Software Engineer">
+          <option value="QA Engineer"><option value="HR Executive"><option value="IT Administrator">
+          <option value="Security and Audit Officer">
+        </datalist>
         <div class="field-error"></div>
       </div>
       <div class="field" data-field="team">
@@ -126,7 +124,7 @@ async function drawList() {
       <td class="nowrap">${escapeHtml(formatDate(e.date_of_joining))}</td>
       <td>${badge(e.status)}</td>
     </tr>`).join('')
-    : `<tr><td colspan="7" class="empty">${search.value || statusFilter.value ? 'No employees match your search.' : 'No employees yet. Click "Add employee" to add the first one.'}</td></tr>`;
+    : `<tr><td colspan="7" class="empty">${search.value || statusFilter.value ? 'No employees found' : 'No employees yet. Click "Add employee" to add the first one.'}</td></tr>`;
 
   // Suggest existing team names in the Team field (only from the full list, not a filtered one)
   if (!search.value && !statusFilter.value) {
@@ -198,7 +196,7 @@ addForm.onsubmit = async e => {
   const name = escapeHtml(d.employee.full_name);
   const failed = d.results.filter(x => x.status === 'Failed').map(x => escapeHtml(x.platform));
   if (failed.length) {
-    showMessage('err', `${name} was saved but is still <strong>Pending</strong>: the ${failed.join(' and ')} account could not be created. IT can see the error in the Event Log. ${link}`);
+    showMessage('err', `${name} was saved but is still <strong>Pending</strong>: the ${failed.join(' and ')} ${failed.length > 1 ? 'accounts' : 'account'} could not be created. IT can see the error in the Event Log. ${link}`);
   } else {
     showMessage('ok', `${name} was added and is now <strong>Active</strong>. Work email: ${escapeHtml(d.employee.work_email)}. ${link}`);
   }

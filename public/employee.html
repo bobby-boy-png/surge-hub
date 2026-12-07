@@ -18,19 +18,25 @@
 // Shows one employee: their details, the latest event and what each platform did, and their accounts.
 // Opened as /employee.html?id=5
 const id = Number(new URLSearchParams(location.search).get('id'));
+let employee = null;   // the employee as last loaded from the server
 
 async function load() {
-  if (!Number.isInteger(id) || id < 1) return notFound();
+  if (!Number.isInteger(id) || id < 1) return showNotFound();
   const [r, accounts] = await Promise.all([api('/api/employees/' + id), api('/api/mock/accounts')]);
-  if (r.status === 404) return notFound();
-  if (!r.ok) { content.innerHTML = '<div class="alert err">Could not load this employee. Please try again.</div>'; return; }
+  if (r.status === 404) return showNotFound();
+  if (!r.ok) {
+    content.innerHTML = '<div class="alert err">Could not load this employee. Please try again.</div>';
+    return;
+  }
 
-  const { employee: e, latestEvent: ev, results } = r.data;
-  employee = e;
+  employee = r.data.employee;
+  const e = employee;
+  const ev = r.data.latestEvent;
+  const results = r.data.results;
   const myAccounts = (accounts.data || []).filter(a => a.employee_id === e.id);
   document.title = `${e.full_name} - Surge Hub`;
 
-  // escapeHtml() makes names etc. show as plain text, so they can never run as code
+  // escapeHtml() shows names etc. as plain text, so they can never run as code
   content.innerHTML = `
     <div class="page-head">
       <div>
@@ -44,65 +50,77 @@ async function load() {
 
     <div class="card">
       <h2>Latest event</h2>
-      ${ev ? `
-        <p style="margin:0 0 16px">${escapeHtml(ev.type)} · ${escapeHtml(formatDateTime(ev.created_at))} · ${badge(ev.overall_status)}</p>
-        ${results.length ? results.map(x => `
-          <div class="platform">
-            <span class="name">${escapeHtml(x.platform)}</span>
-            ${badge(x.status)}
-            ${x.message ? `<span class="msg">${escapeHtml(x.message)}</span>` : ''}
-          </div>`).join('') : '<p class="muted">No platform has processed this event yet.</p>'}
-        ${ev.overall_status === 'Failed' ? `<p class="muted" style="margin:14px 0 0">A platform failed, so this employee stays Pending. Retrying a failed platform comes in Sprint 2.</p>` : ''}
-      ` : '<p class="muted" style="margin:0">No events for this employee yet.</p>'}
+      ${ev ? latestEventHtml(ev, results) : '<p class="muted" style="margin:0">No events for this employee yet.</p>'}
     </div>
 
     <div class="card">
       <h2>Accounts</h2>
-      ${myAccounts.length ? `
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Platform</th><th>Account</th><th>Slack channels</th><th>Status</th></tr></thead>
-            <tbody>${myAccounts.map(a => `
-              <tr>
-                <td>${escapeHtml(a.platform)}</td>
-                <td>${escapeHtml(a.identifier)}</td>
-                <td>${escapeHtml(a.channels ? a.channels.split(',').join(', ') : '—')}</td>
-                <td>${badge(a.status)}</td>
-              </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>` : '<p class="muted" style="margin:0">No accounts have been created for this employee.</p>'}
+      ${myAccounts.length ? accountsHtml(myAccounts) : '<p class="muted" style="margin:0">No accounts have been created for this employee.</p>'}
     </div>`;
   showDetails();
 }
 
+function latestEventHtml(ev, results) {
+  const platforms = results.length
+    ? results.map(x => `
+        <div class="platform">
+          <span class="name">${escapeHtml(x.platform)}</span>
+          ${badge(x.status)}
+          ${x.message ? `<span class="msg">${escapeHtml(x.message)}</span>` : ''}
+        </div>`).join('')
+    : '<p class="muted">No platform has processed this event yet.</p>';
+  const failedNote = ev.overall_status === 'Failed'
+    ? '<p class="muted" style="margin:14px 0 0">A platform failed, so this employee stays Pending. Retrying a failed platform comes in Sprint 2.</p>'
+    : '';
+  return `
+    <p style="margin:0 0 16px">${escapeHtml(ev.type)} · ${escapeHtml(formatDateTime(ev.created_at))} · ${badge(ev.overall_status)}</p>
+    ${platforms}
+    ${failedNote}`;
+}
+
+function accountsHtml(accounts) {
+  return `
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Platform</th><th>Account</th><th>Slack channels</th><th>Status</th></tr></thead>
+        <tbody>${accounts.map(a => `
+          <tr>
+            <td>${escapeHtml(a.platform)}</td>
+            <td>${escapeHtml(a.identifier)}</td>
+            <td>${escapeHtml(a.channels ? a.channels.split(',').join(', ') : '—')}</td>
+            <td>${badge(a.status)}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function showNotFound() {
+  content.innerHTML = `<div class="card"><h2>Employee not found</h2>
+    <p class="muted" style="margin:0">There is no employee with this ID. <a href="/employees.html">Back to all employees</a></p></div>`;
+}
+
 // ---------- Details card: shown as text, or as the Edit form ----------
-let employee = null;   // the employee as last loaded from the server
 
 function showDetails() {
   const e = employee;
+  const canEdit = e.status !== 'Exited';
+  const manager = e.manager_id ? `<a href="/employee.html?id=${Number(e.manager_id)}">${escapeHtml(e.manager)}</a>` : '—';
   detailsCard.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
       <h2>Details</h2>
-      ${e.status !== 'Exited' ? '<button type="button" class="secondary" id="editBtn">Edit</button>' : ''}
+      ${canEdit ? '<button type="button" class="secondary" id="editBtn">Edit</button>' : ''}
     </div>
     <dl class="details">
       <div><dt>Position</dt><dd>${escapeHtml(e.position)}</dd></div>
       <div><dt>Team</dt><dd>${escapeHtml(e.team)}</dd></div>
-      <div><dt>Manager</dt><dd>${e.manager_id ? `<a href="/employee.html?id=${Number(e.manager_id)}">${escapeHtml(e.manager)}</a>` : '—'}</dd></div>
+      <div><dt>Manager</dt><dd>${manager}</dd></div>
       <div><dt>Date of joining</dt><dd>${escapeHtml(formatDate(e.date_of_joining))}</dd></div>
       <div><dt>Work email</dt><dd>${escapeHtml(e.work_email || 'Not created yet')}</dd></div>
       <div><dt>Employee ID</dt><dd>${escapeHtml(e.id)}</dd></div>
     </dl>`;
-  if (document.getElementById('editBtn')) editBtn.onclick = showEditForm;
+  if (canEdit) editBtn.onclick = showEditForm;
 }
-
-// Suggestions for the Position field (any other position can be typed in)
-const POSITIONS = ['Engineering Manager', 'Software Engineer', 'Senior Software Engineer', 'QA Engineer', 'HR Executive', 'IT Administrator', 'Security and Audit Officer'];
-
-// An <option>, selected if it is the current value
-const option = (value, text, current) =>
-  `<option value="${escapeHtml(value)}"${String(value) === String(current) ? ' selected' : ''}>${escapeHtml(text)}</option>`;
 
 async function showEditForm() {
   const e = employee;
@@ -112,7 +130,13 @@ async function showEditForm() {
   // Managers to choose from: everyone on the managers list except this employee,
   // plus the current manager even if they are no longer on that list (for example On Leave).
   const managers = ((await api('/api/employees/managers')).data || []).filter(m => m.id !== e.id);
-  if (e.manager_id && !managers.some(m => m.id === e.manager_id)) managers.unshift({ id: e.manager_id, full_name: e.manager, position: 'current manager' });
+  if (e.manager_id && !managers.some(m => m.id === e.manager_id)) {
+    managers.unshift({ id: e.manager_id, full_name: e.manager, position: 'current manager' });
+  }
+  const managerOptions = managers.map(m => {
+    const selected = m.id === e.manager_id ? ' selected' : '';
+    return `<option value="${Number(m.id)}"${selected}>${escapeHtml(m.full_name)} · ${escapeHtml(m.position)}</option>`;
+  }).join('');
 
   detailsCard.innerHTML = `
     <form id="editForm" novalidate>
@@ -122,7 +146,7 @@ async function showEditForm() {
         <div class="field" data-field="position">
           <label for="position">Position</label>
           <input id="position" list="positionList" value="${escapeHtml(e.position)}" autocomplete="off">
-          <datalist id="positionList">${POSITIONS.map(p => `<option value="${escapeHtml(p)}">`).join('')}</datalist>
+          <datalist id="positionList">${suggestionOptions(POSITIONS)}</datalist>
           <div class="field-error"></div>
         </div>
         <div class="field" data-field="team">
@@ -134,7 +158,7 @@ async function showEditForm() {
           <label for="manager_id">Manager</label>
           <select id="manager_id">
             <option value="">Choose a manager</option>
-            ${managers.map(m => option(m.id, `${m.full_name} · ${m.position}`, e.manager_id)).join('')}
+            ${managerOptions}
           </select>
           <div class="field-error"></div>
         </div>
@@ -156,42 +180,41 @@ async function showEditForm() {
   editForm.onsubmit = saveEdit;
 }
 
+// Names to show for each field in "Position, Team updated."
 const LABELS = { position: 'Position', team: 'Team', manager_id: 'Manager', date_of_joining: 'Date of joining' };
 
-async function saveEdit(ev) {
-  ev.preventDefault();
-  document.querySelectorAll('#editForm .field').forEach(f => { f.classList.remove('invalid'); f.querySelector('.field-error').textContent = ''; });
+async function saveEdit(event) {
+  event.preventDefault();   // stop the browser reloading the page
+  clearFieldErrors(editForm);
   editMsg.classList.add('hidden');
 
-  const body = { position: position.value, team: team.value, manager_id: manager_id.value, date_of_joining: date_of_joining.value };
+  const body = {
+    position: position.value,
+    team: team.value,
+    manager_id: manager_id.value,
+    date_of_joining: date_of_joining.value,
+  };
   saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
   const r = await api('/api/employees/' + employee.id, { method: 'PUT', body });
   saveBtn.disabled = false; saveBtn.textContent = 'Save changes';
 
-  if (r.status === 400 && r.data.errors) {
-    // Show each error under its own field
-    for (const [name, text] of Object.entries(r.data.errors)) {
-      const field = document.querySelector(`#editForm .field[data-field="${name}"]`);
-      if (field) { field.classList.add('invalid'); field.querySelector('.field-error').textContent = text; }
-    }
-    const first = document.querySelector('#editForm .field.invalid input, #editForm .field.invalid select');
-    if (first) first.focus();
+  if (r.status === 400 && r.data.errors) return showFieldErrors(editForm, r.data.errors);
+  if (!r.ok) {
+    editMsg.textContent = r.data.error || 'Could not save the changes. Please try again.';
+    editMsg.classList.remove('hidden');
     return;
   }
-  if (!r.ok) { editMsg.textContent = r.data.error || 'Could not save the changes. Please try again.'; editMsg.classList.remove('hidden'); return; }
 
-  // Saved: reload everything, then say what changed
-  const changed = r.data.changed.map(f => LABELS[f]);
+  // Saved: reload the page content, then say what changed
+  const changed = r.data.changed;
   await load();
-  saved.textContent = changed.length
-    ? `${changed.join(', ')} updated.` + (r.data.changed.includes('team') ? ' Their Slack channel was not changed (Sprint 2).' : '')
-    : 'Nothing was changed.';
+  if (changed.length === 0) {
+    saved.textContent = 'Nothing was changed.';
+  } else {
+    saved.textContent = changed.map(field => LABELS[field]).join(', ') + ' updated.';
+    if (changed.includes('team')) saved.textContent += ' Their Slack channel was not changed (Sprint 2).';
+  }
   saved.classList.remove('hidden');
-}
-
-function notFound() {
-  content.innerHTML = `<div class="card"><h2>Employee not found</h2>
-    <p class="muted" style="margin:0">There is no employee with this ID. <a href="/employees.html">Back to all employees</a></p></div>`;
 }
 
 renderHeader(['hr']).then(me => { if (me) load(); });

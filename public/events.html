@@ -85,8 +85,17 @@ async function show(id) {
 }
 
 // Click a row, or focus it with Tab and press Enter, to see its details
-rows.onclick = e => { const tr = e.target.closest('tr[data-id]'); if (tr) show(Number(tr.dataset.id)); };
-rows.onkeydown = e => { const tr = e.target.closest('tr[data-id]'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(Number(tr.dataset.id)); } };
+rows.onclick = e => {
+  const row = e.target.closest('tr[data-id]');
+  if (row) show(Number(row.dataset.id));
+};
+rows.onkeydown = e => {
+  const row = e.target.closest('tr[data-id]');
+  if (row && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();   // stop Space from scrolling the page
+    show(Number(row.dataset.id));
+  }
+};
 
 statusFilter.onchange = () => {
   // Keep the filter in the address, so a refresh or a shared link shows the same list

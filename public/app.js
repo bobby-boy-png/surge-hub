@@ -52,6 +52,36 @@ function formatDate(isoDate) {
   return isNaN(date) ? isoDate : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+// Suggestions for the Position field (any other position can still be typed in).
+const POSITIONS = ['Engineering Manager', 'Software Engineer', 'Senior Software Engineer', 'QA Engineer',
+  'HR Executive', 'IT Administrator', 'Security and Audit Officer'];
+
+// <option> tags for a <datalist>, e.g. the position or team suggestions.
+function suggestionOptions(values) {
+  return values.map(value => `<option value="${escapeHtml(value)}">`).join('');
+}
+
+// Form errors. Each field in a form looks like:
+//   <div class="field" data-field="team"> <label/> <input/> <div class="field-error"></div> </div>
+function clearFieldErrors(form) {
+  form.querySelectorAll('.field').forEach(field => {
+    field.classList.remove('invalid');
+    field.querySelector('.field-error').textContent = '';
+  });
+}
+
+// Shows each server error under its own field, e.g. { team: 'Required' }, then puts the cursor in the first one.
+function showFieldErrors(form, errors) {
+  for (const [name, text] of Object.entries(errors)) {
+    const field = form.querySelector(`.field[data-field="${name}"]`);
+    if (!field) continue;
+    field.classList.add('invalid');
+    field.querySelector('.field-error').textContent = text;
+  }
+  const firstInvalid = form.querySelector('.field.invalid input, .field.invalid select');
+  if (firstInvalid) firstInvalid.focus();
+}
+
 // Draws the top bar. If allowedRoles is given and the user's role is not in it,
 // shows "Access denied" and returns null, so the page knows not to load its data.
 async function renderHeader(allowedRoles) {

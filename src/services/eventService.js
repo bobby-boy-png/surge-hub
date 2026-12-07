@@ -1,46 +1,58 @@
-// Publishes an event and lets each connector act on it, then saves every result.
+// Publishes an event: saves it, lets each platform act on it, and saves every platform's result.
 const crypto = require('crypto');
 const db = require('../db');
-const platforms = require('../connectors/mockPlatforms');
+const { createGmail, createSlack } = require('../connectors/mockPlatforms');
 
-// Which platforms handle which event (Sprint 1: only 'Hired')
-const HANDLERS = { 'Hired': ['Google Workspace', 'Slack'] };
+// Which platforms act on which event type (Sprint 1: only 'Hired').
+const PLATFORMS_FOR_EVENT = {
+  Hired: [
+    { name: 'Google Workspace', run: createGmail },
+    { name: 'Slack', run: createSlack },
+  ],
+};
 
-// What overall_status means:
-//   Pending = no platform has processed this event yet (it is saved as Pending first, and it stays
-//             Pending if no platform handles this event type yet, e.g. 'Exited' before Sprint 2)
-//   Success = every platform that handles it succeeded
-//   Failed  = at least one platform failed (see platform_results for which one and why)
+// overall_status of an event:
+//   Pending = no platform has processed it (for example an event type no platform handles yet, like 'Exited')
+//   Success = every platform succeeded
+//   Failed  = at least one platform failed (platform_results says which one and why)
 function publishEvent(type, employee, userId) {
-  const uid = crypto.randomUUID();                       // unique ID so a repeat can be ignored later
-  const eventId = db.prepare(
-    "INSERT INTO events (event_uid, type, employee_id, payload, created_by, overall_status) VALUES (?,?,?,?,?, 'Pending')"
-  ).run(uid, type, employee.id, JSON.stringify({ name: employee.full_name }), userId).lastInsertRowid;
+  const eventId = db.prepare(`INSERT INTO events (event_uid, type, employee_id, payload, created_by, overall_status)
+    VALUES (?, ?, ?, ?, ?, 'Pending')`)
+    .run(crypto.randomUUID(), type, employee.id, JSON.stringify({ name: employee.full_name }), userId)
+    .lastInsertRowid;
 
-  const saveResult = db.prepare('INSERT INTO platform_results (event_id, platform, status, message) VALUES (?,?,?,?)');
-  const results = [];
-  for (const platform of HANDLERS[type] || []) {
-    let r;
+  const platforms = PLATFORMS_FOR_EVENT[type] || [];
+  if (platforms.length === 0) return eventId;   // nothing handles this event, so it stays Pending
+
+  const saveResult = db.prepare('INSERT INTO platform_results (event_id, platform, status, message) VALUES (?, ?, ?, ?)');
+  let allOk = true;
+  let workEmail = null;
+
+  for (const platform of platforms) {
+    let result;
     try {
-      r = platforms[platform].create(employee);
+      result = platform.run(employee);
     } catch (err) {
-      // An unexpected error in a connector counts as a failure of that platform, so the event never gets stuck.
-      r = { ok: false, message: `${platform} error: ${err.message}` };
+      // An unexpected error counts as a failure of that platform, so the event never gets stuck.
+      result = { ok: false, message: `${platform.name} error: ${err.message}` };
     }
-    saveResult.run(eventId, platform, r.ok ? 'Success' : 'Failed', r.ok ? null : r.message);
-    results.push({ platform, ok: r.ok, identifier: r.identifier });
+
+    if (result.ok) {
+      saveResult.run(eventId, platform.name, 'Success', null);
+      if (platform.name === 'Google Workspace') workEmail = result.identifier;
+    } else {
+      saveResult.run(eventId, platform.name, 'Failed', result.message);
+      allOk = false;
+    }
   }
 
-  if (results.length === 0) return eventId;              // nothing processed it: stays Pending
-
-  const allOk = results.every(r => r.ok);
   db.prepare('UPDATE events SET overall_status = ? WHERE id = ?').run(allOk ? 'Success' : 'Failed', eventId);
 
   if (type === 'Hired') {
-    // New hire status rule: Active as soon as ALL accounts are created; otherwise stays Pending.
-    const gmail = results.find(r => r.platform === 'Google Workspace' && r.ok);
+    // A new hire becomes Active only when ALL their accounts were created; otherwise they stay Pending.
+    // If Gmail worked, the new address becomes their work email.
     db.prepare('UPDATE employees SET status = ?, work_email = COALESCE(?, work_email) WHERE id = ?')
-      .run(allOk ? 'Active' : 'Pending', gmail ? gmail.identifier : null, employee.id);
+      .run(allOk ? 'Active' : 'Pending', workEmail, employee.id);
   }
   return eventId;
 }

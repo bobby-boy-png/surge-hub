@@ -58,13 +58,17 @@ describe('US-05: Event log', () => {
     actual(t, `Failed: ${failed.map(e => e.id)}; Success: ${success.map(e => e.id)}; All: ${all.map(e => e.id)}`);
   });
 
-  test('TC-36 (AC 5.5) Read-only: no edit, delete or retry', async t => {
-    for (const [method, url] of [['PUT', `/api/events/${events.failed}`], ['DELETE', `/api/events/${events.failed}`], ['POST', `/api/events/${events.failed}/retry`]]) {
+  test('TC-36 (AC 5.5) Events cannot be edited or deleted, and only a failed platform can be retried', async t => {
+    for (const [method, url] of [['PUT', `/api/events/${events.failed}`], ['DELETE', `/api/events/${events.failed}`]]) {
       const res = await fetch(app.base + url, { method });
       assert.equal(res.status, 404, `${method} ${url}`);
     }
-    assert.doesNotMatch(readPublic('events.html'), /<button/i, 'no buttons on the Event Log page');
-    actual(t, 'no edit, delete or retry: those requests do not exist (404) and the page has no buttons');
+    const good = await it.post(`/api/events/${events.success}/retry`, { platform: 'Slack' });
+    assert.equal(good.status, 409, 'a successful platform cannot be retried');
+    const buttons = readPublic('events.html').match(/<button[^>]*>/gi);
+    assert.equal(buttons.length, 1, 'Retry is the only button on the Event Log page');
+    assert.match(buttons[0], /data-retry/);
+    actual(t, 'no edit or delete (404); retrying a successful platform is refused (409); Retry is the only button');
   });
 
   test('TC-40 (AC 5.3) No error message for a successful event', async t => {

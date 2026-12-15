@@ -26,22 +26,18 @@ describe('Sprint 2 features (not in the Sprint 1 test cases)', () => {
       /UNIQUE constraint failed: events\.event_uid/);
   });
 
-  test('an event type that no platform handles yet stays Pending (Exited before Sprint 2)', () => {
+  test('an event type that no platform handles yet stays Pending (Role changed before Sprint 2)', () => {
     const { publishEvent } = require('../src/services/eventService');
     const emp = app.db.prepare('SELECT * FROM employees LIMIT 1').get();
-    const id = publishEvent('Exited', emp, 1);
+    const id = publishEvent('Role changed', emp, 1);
     assert.equal(app.db.prepare('SELECT overall_status FROM events WHERE id = ?').get(id).overall_status, 'Pending');
     assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM platform_results WHERE event_id = ?').get(id).n, 0);
   });
 
   // --- Not built yet (Sprint 2) ---
 
-  test.todo('retry re-runs only the failed platform (POST /api/events/:id/retry)');
-  test.todo('retry turns the employee Active once every platform has succeeded');
   test.todo('a duplicate event (same event ID sent twice) is ignored, not processed again');
-  test.todo('an out-of-order event (e.g. Exited before Hired) is held until the earlier event arrives');
-  test.todo('an Exited event removes access on every platform');
-  test.todo('if removing access fails on any platform, the status is "Access Removal Incomplete"');
+  test.todo('an out-of-order event (e.g. Role changed before Hired) is held until the earlier event arrives');
   test.todo('role, team and manager change events update the accounts (e.g. new Slack channel)');
   test.todo('GitHub and Payroll connectors');
 });

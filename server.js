@@ -2,6 +2,7 @@ const express = require('express');
 const session = require('express-session');
 const path = require('path');
 require('./src/db');                                   // creates the tables on start
+const { processDueExits } = require('./src/services/exitService');
 
 const app = express();
 app.use(express.json());
@@ -16,6 +17,7 @@ app.use('/api/audit', require('./src/routes/audit'));
 app.use('/api/access', require('./src/routes/access'));
 app.use('/api/team', require('./src/routes/team'));
 app.use('/api/my-access', require('./src/routes/myAccess'));
+app.use('/api/leavers', require('./src/routes/leavers'));
 app.use('/api/mock', require('./src/routes/mock'));
 
 // Last safety net: any error that a route did not handle is answered with JSON, never an HTML error page.
@@ -27,5 +29,10 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 3000;
-if (require.main === module) app.listen(PORT, () => console.log(`Surge Hub running at http://localhost:${PORT}`));
+if (require.main === module) {
+  app.listen(PORT, () => console.log(`Surge Hub running at http://localhost:${PORT}`));
+  // Remove access for people whose last working day has come: now, and then every hour
+  processDueExits();
+  setInterval(processDueExits, 60 * 60 * 1000);
+}
 module.exports = app;

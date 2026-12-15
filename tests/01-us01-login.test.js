@@ -103,13 +103,13 @@ describe('US-01: Login with roles', () => {
   });
 
   test('TC-43 (AC 1.1, 1.5) Other roles log in: their own page, "Access denied" elsewhere', async t => {
-    const pages = { security: ['audit.html', 'Audit Trail'], manager: ['team.html', 'My Team'], employee: ['my-access.html', 'My Access'] };
-    for (const [role, [file, menu]] of Object.entries(pages)) {
+    const pages = { security: ['audit.html', 'Audit Trail', 'Leavers'], manager: ['team.html', 'My Team'], employee: ['my-access.html', 'My Access'] };
+    for (const [role, [file, ...menu]] of Object.entries(pages)) {
       const c = client(app.base);
       const r = await c.login(`${role}@surge.test`);
       assert.equal(r.status, 200, `${role} logs in`);
       assert.equal(homeFor(role), '/' + file);
-      assert.deepEqual(menuFor(role), [menu]);
+      assert.deepEqual(menuFor(role), menu);
       assert.deepEqual(pageRoles(file), [role], `only ${role} can open ${file}`);
       for (const url of ['/api/employees', '/api/dashboard', '/api/events']) {
         const blocked = await c.get(url);
@@ -118,6 +118,6 @@ describe('US-01: Login with roles', () => {
       }
       await c.logout();
     }
-    actual(t, 'security, manager and employee: own home page and one menu link, Employees/Dashboard/Event Log "Access denied"');
+    actual(t, 'security, manager and employee: own home page and menu links, Employees/Dashboard/Event Log "Access denied"');
   });
 });

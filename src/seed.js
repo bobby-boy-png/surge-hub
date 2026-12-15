@@ -12,6 +12,7 @@ const passwordHash = bcrypt.hashSync(PASSWORD, 10);
 
 // 1. Start from an empty database
 db.exec(`
+  DELETE FROM retries;
   DELETE FROM platform_results;
   DELETE FROM events;
   DELETE FROM mock_accounts;

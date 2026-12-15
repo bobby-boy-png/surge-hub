@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const db = require('../db');
 const { requireRole } = require('../middleware');
+const { retryablePlatforms, retryPlatform } = require('../services/eventService');
 
 // GET /api/events?status=Failed   (event log, newest first)
 router.get('/', requireRole('it'), (req, res) => {
@@ -24,9 +25,21 @@ router.get('/:id', requireRole('it'), (req, res) => {
   if (!event) return res.status(404).json({ error: 'Event not found' });
 
   const results = db.prepare('SELECT platform, status, message FROM platform_results WHERE event_id = ?').all(event.id);
-  res.json({ event, results });
+  res.json({ event, results, retryable: retryablePlatforms(event) });   // retryable = the platforms that get a Retry button
 });
 
-// TODO (Sprint 2): POST /api/events/:id/retry  -> re-run only the failed platforms.
+// POST /api/events/:id/retry   body: { "platform": "Slack" }   (runs only that failed platform again)
+router.post('/:id/retry', requireRole('it'), (req, res) => {
+  const event = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
+  if (!event) return res.status(404).json({ error: 'Event not found' });
+
+  const platform = req.body && req.body.platform;
+  if (!retryablePlatforms(event).includes(platform)) {
+    return res.status(409).json({ error: 'There is nothing to retry: this platform did not fail, or a newer change has replaced this one' });
+  }
+  const { status, message } = retryPlatform(event, platform, req.session.user.id);
+  const { overall_status } = db.prepare('SELECT overall_status FROM events WHERE id = ?').get(event.id);
+  res.json({ platform, status, message, eventStatus: overall_status });
+});
 
 module.exports = router;

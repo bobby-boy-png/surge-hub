@@ -32,7 +32,7 @@ async function load() {
     ['Total events', d.total,      '',      '',        'Everything recorded'],
     ['Successful',   d.successful, 'green', 'Success', 'All platforms succeeded'],
     ['Failed',       d.failed,     'red',   'Failed',  'At least one platform failed'],
-    ['Pending',      d.pending,    'amber', 'Pending', 'Not processed by any platform yet'],
+    ['Pending',      d.pending,    'amber', 'Pending', 'Not processed yet, such as an exit that is not due'],
   ];
   cards.innerHTML = items.map(([label, value, colour, filter, hint]) => `
     <a class="stat ${colour}" href="/events.html${filter ? '?status=' + filter : ''}">
@@ -42,7 +42,7 @@ async function load() {
     </a>`).join('');
 }
 
-// The failure notice: the newest 5 problems, each with a link to its event
+// The failure notice: 5 problems (leavers who still have access come first), each with a link to its event
 async function showAlerts() {
   const r = await api('/api/dashboard/alerts');
   if (!r.ok) return;
@@ -51,8 +51,8 @@ async function showAlerts() {
   notice.innerHTML = `
     <h2>${alerts.length} ${alerts.length === 1 ? 'failure needs' : 'failures need'} your attention</h2>
     <ul>${alerts.slice(0, 5).map(a => `
-      <li><a href="/events.html?status=Failed&event=${Number(a.id)}">${escapeHtml(a.employee)}: ${escapeHtml(a.type)}</a>
-        failed on ${escapeHtml(a.platform)} (${escapeHtml(formatDateTime(a.created_at))})</li>`).join('')}
+      <li><a href="/events.html?status=Failed&event=${Number(a.id)}">${escapeHtml(a.employee)}: ${a.type === 'Exited' ? 'Access Removal Incomplete' : escapeHtml(a.type)}</a>
+        ${a.type === 'Exited' ? 'on' : 'failed on'} ${escapeHtml(a.platform)} (${escapeHtml(formatDateTime(a.created_at))})</li>`).join('')}
     </ul>
     ${alerts.length > 5 ? '<a href="/events.html?status=Failed">See all failed events</a>' : ''}`;
 }

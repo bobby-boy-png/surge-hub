@@ -49,6 +49,20 @@ CREATE TABLE IF NOT EXISTS platform_results (
   UNIQUE (event_id, platform)
 );
 
+-- Every time IT retried a failed platform. platform_results only keeps the newest result,
+-- so this table remembers the failure that was retried (the audit trail shows both).
+CREATE TABLE IF NOT EXISTS retries (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id       INTEGER NOT NULL REFERENCES events(id),
+  platform       TEXT NOT NULL,
+  failed_message TEXT,                            -- the error before this retry
+  failed_at      TEXT NOT NULL,                   -- when that error happened
+  status         TEXT NOT NULL CHECK (status IN ('Success','Failed')),
+  message        TEXT,                            -- the new error, if it failed again
+  done_by        INTEGER REFERENCES users(id),
+  created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Accounts that the MOCK platforms have created (lets testers check results)
 CREATE TABLE IF NOT EXISTS mock_accounts (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,

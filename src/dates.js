@@ -5,4 +5,11 @@ function isRealDate(text) {
   return !isNaN(date) && date.toISOString().slice(0, 10) === text;
 }
 
-module.exports = { isRealDate };
+// Today's date as YYYY-MM-DD, in the server's own time zone.
+function today() {
+  const now = new Date();
+  const twoDigits = number => String(number).padStart(2, '0');
+  return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`;
+}
+
+module.exports = { isRealDate, today };

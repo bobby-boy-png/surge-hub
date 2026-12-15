@@ -19,6 +19,7 @@
 // Opened as /employee.html?id=5
 const id = Number(new URLSearchParams(location.search).get('id'));
 let employee = null;   // the employee as last loaded from the server
+let exit = null;       // their exit, or null if they are not leaving
 
 async function load() {
   if (!Number.isInteger(id) || id < 1) return showNotFound();
@@ -30,6 +31,7 @@ async function load() {
   }
 
   employee = r.data.employee;
+  exit = r.data.exit;
   const e = employee;
   const ev = r.data.latestEvent;
   const results = r.data.results;
@@ -45,6 +47,7 @@ async function load() {
       </div>
     </div>
 
+    ${exit ? exitHtml(exit) : ''}
     <div id="saved" class="alert ok hidden" role="status" style="margin-bottom:20px"></div>
     <div class="card" id="detailsCard"></div>
 
@@ -61,6 +64,18 @@ async function load() {
   return results.filter(x => x.status === 'Failed').map(x => x.platform);
 }
 
+// The message at the top for someone who is leaving or has left
+function exitHtml(exit) {
+  const day = escapeHtml(formatDate(exit.lastWorkingDay));
+  const text = {
+    Scheduled: `Leaving. Last working day: ${day}. Their access is removed on that day.`,
+    'Access Removal Incomplete': `<strong>Access Removal Incomplete.</strong> Last working day: ${day}. Still has access to ${escapeHtml(exit.stillHasAccess.join(' and '))}. IT can retry it.`,
+    'Access removed': `Left the company. Last working day: ${day}. All access has been removed.`,
+  }[exit.state];
+  const colour = exit.state === 'Access Removal Incomplete' ? 'err' : 'ok';
+  return `<div class="alert ${colour}" style="margin-bottom:20px">${text}</div>`;
+}
+
 function latestEventHtml(ev, results) {
   const platforms = results.length
     ? results.map(x => `
@@ -69,9 +84,9 @@ function latestEventHtml(ev, results) {
           ${badge(x.status)}
           ${x.message ? `<span class="msg">${escapeHtml(x.message)}</span>` : ''}
         </div>`).join('')
-    : '<p class="muted">No platform has processed this event yet.</p>';
+    : `<p class="muted">${ev.type === 'Exited' ? 'Access is removed on the last working day.' : 'No platform has processed this event yet.'}</p>`;
   const failedNote = ev.overall_status === 'Failed' && ev.type === 'Hired'
-    ? '<p class="muted" style="margin:14px 0 0">A platform failed, so this employee stays Pending. Retrying a failed platform comes in Sprint 2.</p>'
+    ? '<p class="muted" style="margin:14px 0 0">A platform failed, so this employee stays Pending. IT can retry it from the Event Log.</p>'
     : '';
   return `
     <p style="margin:0 0 16px">${escapeHtml(ev.type)} · ${escapeHtml(formatDateTime(ev.created_at))} · ${badge(ev.overall_status)}</p>
@@ -106,13 +121,16 @@ function showNotFound() {
 function showDetails() {
   const e = employee;
   const canEdit = e.status !== 'Exited';
-  const leaveAction = { Active: 'start', 'On Leave': 'end' }[e.status];   // nothing for Pending or Exited
+  const hasLeft = exit && exit.state !== 'Scheduled';   // their last working day has come
+  const leaveAction = hasLeft ? null : { Active: 'start', 'On Leave': 'end' }[e.status];   // nothing for Pending or Exited
+  const canExit = !exit && (e.status === 'Active' || e.status === 'On Leave');
   const manager = e.manager_id ? `<a href="/employee.html?id=${Number(e.manager_id)}">${escapeHtml(e.manager)}</a>` : '—';
   detailsCard.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
       <h2>Details</h2>
       <div style="display:flex;gap:10px">
         ${leaveAction ? `<button type="button" class="secondary" id="leaveBtn">${leaveAction === 'start' ? 'Start leave' : 'End leave'}</button>` : ''}
+        ${canExit ? '<button type="button" class="secondary" id="exitBtn">Exit</button>' : ''}
         ${canEdit ? '<button type="button" class="secondary" id="editBtn">Edit</button>' : ''}
       </div>
     </div>
@@ -126,6 +144,44 @@ function showDetails() {
     </dl>`;
   if (canEdit) editBtn.onclick = showEditForm;
   if (leaveAction) leaveBtn.onclick = () => changeLeave(leaveAction);
+  if (canExit) exitBtn.onclick = showExitForm;
+}
+
+function showExitForm() {
+  saved.classList.add('hidden');
+  detailsCard.innerHTML = `
+    <form id="exitForm" novalidate>
+      <h2>Record exit</h2>
+      <p class="muted" style="margin:-6px 0 16px">All their accounts are removed on the last working day. If that day is today or earlier, they are removed straight away. This cannot be undone.</p>
+      <div class="form-grid">
+        <div class="field" data-field="last_working_day">
+          <label for="last_working_day">Last working day</label>
+          <input id="last_working_day" type="date">
+          <div class="field-error"></div>
+        </div>
+      </div>
+      <div id="exitMsg" class="alert err hidden" role="alert" style="margin-top:14px"></div>
+      <div class="form-actions">
+        <button type="submit" id="confirmExitBtn">Record exit</button>
+        <button type="button" class="secondary" id="cancelExitBtn">Cancel</button>
+      </div>
+    </form>`;
+  last_working_day.focus();
+  cancelExitBtn.onclick = showDetails;
+  exitForm.onsubmit = saveExit;
+}
+
+async function saveExit(event) {
+  event.preventDefault();   // stop the browser reloading the page
+  clearFieldErrors(exitForm);
+  exitMsg.classList.add('hidden');
+  confirmExitBtn.disabled = true;
+  const r = await api(`/api/employees/${employee.id}/exit`, { method: 'POST', body: { last_working_day: last_working_day.value } });
+  if (r.ok) return load();   // the message at the top of the page now says what happened
+  confirmExitBtn.disabled = false;
+  if (r.status === 400 && r.data.errors) return showFieldErrors(exitForm, r.data.errors);
+  exitMsg.textContent = r.data.error || 'Could not record the exit. Please try again.';
+  exitMsg.classList.remove('hidden');
 }
 
 // Starts or ends leave, then says what happened to their accounts

@@ -42,6 +42,10 @@ const BADGE_COLOURS = {
   Restricted: 'red',
   'Not ready': 'amber',
   Removed: 'grey',
+  // Leavers
+  Scheduled: 'blue',
+  'Access Removal Incomplete': 'red',
+  'Access removed': 'green',
 };
 function badge(status) {
   return `<span class="badge ${BADGE_COLOURS[status] || 'grey'}">${escapeHtml(status)}</span>`;
@@ -103,7 +107,7 @@ async function renderHeader(allowedRoles) {
   const links = {
     hr: [['/employees.html', 'Employees']],
     it: [['/dashboard.html', 'Dashboard'], ['/events.html', 'Event Log'], ['/access.html', 'Access']],
-    security: [['/audit.html', 'Audit Trail']],
+    security: [['/audit.html', 'Audit Trail'], ['/leavers.html', 'Leavers']],
     manager: [['/team.html', 'My Team']],
     employee: [['/my-access.html', 'My Access']],
   }[me.role] || [];

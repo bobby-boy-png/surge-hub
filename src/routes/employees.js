@@ -3,6 +3,7 @@ const db = require('../db');
 const { requireRole } = require('../middleware');
 const { publishEvent } = require('../services/eventService');
 const { slackChannel } = require('../connectors/mockPlatforms');
+const { recordExit, exitOf } = require('../services/exitService');
 const { isRealDate } = require('../dates');
 
 // GET /api/employees/managers
@@ -28,7 +29,7 @@ router.get('/', requireRole('hr'), (req, res) => {
   res.json(employees);
 });
 
-// GET /api/employees/:id  (details, latest event and the result for each platform)
+// GET /api/employees/:id  (details, latest event and the result for each platform, and their exit if they are leaving)
 router.get('/:id', requireRole('hr'), (req, res) => {
   const employee = db.prepare(`
     SELECT e.*, m.full_name AS manager
@@ -42,7 +43,7 @@ router.get('/:id', requireRole('hr'), (req, res) => {
   if (latestEvent) {
     results = db.prepare('SELECT platform, status, message FROM platform_results WHERE event_id = ?').all(latestEvent.id);
   }
-  res.json({ employee, latestEvent, results });
+  res.json({ employee, latestEvent, results, exit: exitOf(employee.id) });
 });
 
 // POST /api/employees  (add a new hire: check the form, save as Pending, publish the Hired event)
@@ -116,10 +117,38 @@ router.post('/:id/leave', requireRole('hr'), (req, res) => {
     return res.status(409).json({ error: `${employee.full_name} is ${employee.status}. Leave can only ${action} for someone who is ${needed}.` });
   }
 
+  // Their access is being removed, so leave must not give any of it back
+  const exit = exitOf(employee.id);
+  if (exit && exit.state !== 'Scheduled') {
+    return res.status(409).json({ error: `${employee.full_name} has left, so their leave cannot be changed.` });
+  }
+
   const newStatus = action === 'start' ? 'On Leave' : 'Active';
   db.prepare('UPDATE employees SET status = ? WHERE id = ?').run(newStatus, employee.id);
   const eventId = publishEvent(action === 'start' ? 'Leave started' : 'Leave ended', employee, req.session.user.id);
   res.json({ id: employee.id, status: newStatus, eventId });
+});
+
+// POST /api/employees/:id/exit   body: { "last_working_day": "2026-12-31" }
+// Only records the exit. Their access is removed on the last working day (see exitService.js).
+router.post('/:id/exit', requireRole('hr'), (req, res) => {
+  const employee = db.prepare('SELECT * FROM employees WHERE id = ?').get(req.params.id);
+  if (!employee) return res.status(404).json({ error: 'Employee not found' });
+
+  if (employee.status !== 'Active' && employee.status !== 'On Leave') {
+    return res.status(409).json({ error: `${employee.full_name} is ${employee.status}. Only someone who is Active or On Leave can exit.` });
+  }
+  if (exitOf(employee.id)) return res.status(409).json({ error: `An exit is already recorded for ${employee.full_name}.` });
+
+  const lastDay = cleanText(req.body && req.body.last_working_day);
+  let error = null;
+  if (!lastDay) error = 'Required';
+  else if (!isRealDate(lastDay)) error = 'Must be a real date in YYYY-MM-DD format';
+  else if (lastDay < employee.date_of_joining) error = 'Cannot be before the date of joining';
+  if (error) return res.status(400).json({ errors: { last_working_day: error } });
+
+  recordExit(employee, lastDay, req.session.user.id);
+  res.json({ id: employee.id, exit: exitOf(employee.id) });
 });
 
 // ---------- Helpers ----------

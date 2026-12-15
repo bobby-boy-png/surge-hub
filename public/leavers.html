@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leavers - Surge Hub</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header></header>
+<main>
+  <div class="page-head">
+    <div>
+      <h1>Leavers</h1>
+      <p>Everyone who is leaving or has left, and whether their access is really gone. Problems are shown first.</p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <input id="searchBox" type="search" placeholder="Search by name" aria-label="Search by name">
+    <span class="count" id="count"></span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Last working day</th><th>Access</th><th>Each tool</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="4" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</main>
+
+<script src="app.js"></script>
+<script>
+let leavers = [];   // as last loaded from the server
+
+async function load() {
+  const r = await api('/api/leavers');
+  if (!r.ok) {
+    rows.innerHTML = '<tr><td colspan="4" class="empty">Could not load the leavers. Please reload the page.</td></tr>';
+    return;
+  }
+  leavers = r.data;
+  showRows();
+}
+
+function showRows() {
+  const text = searchBox.value.trim().toLowerCase();
+  const list = leavers.filter(person => person.full_name.toLowerCase().includes(text));
+  count.textContent = `${list.length} ${list.length === 1 ? 'person' : 'people'}`;
+  rows.innerHTML = list.length ? list.map(person => `
+    <tr>
+      <td><strong>${escapeHtml(person.full_name)}</strong> <span class="sub">${escapeHtml(person.position)} · ${escapeHtml(person.team)}</span></td>
+      <td class="nowrap">${escapeHtml(formatDate(person.lastWorkingDay) || 'Not recorded')}</td>
+      <td>${badge(person.state)}</td>
+      <td>${toolsHtml(person)}</td>
+    </tr>`).join('')
+    : `<tr><td colspan="4" class="empty">${text ? 'Nobody matches' : 'Nobody has left yet'}</td></tr>`;
+}
+
+// Removed (and when), or Failed (and why), for each tool
+function toolsHtml(person) {
+  if (person.state === 'Scheduled') return '<span class="muted">Removed on the last working day</span>';
+  if (person.platforms.length === 0) {
+    return person.stillHasAccess.length
+      ? `Still has access to ${escapeHtml(person.stillHasAccess.join(' and '))}`
+      : '<span class="muted">No accounts left</span>';
+  }
+  return person.platforms.map(tool => `
+    <div class="account-line">${escapeHtml(tool.platform)} ${badge(tool.status === 'Success' ? 'Removed' : 'Failed')}
+      <span class="sub">${escapeHtml(tool.status === 'Success' ? formatDateTime(tool.processed_at) : tool.message)}</span>
+    </div>`).join('');
+}
+searchBox.oninput = showRows;
+
+renderHeader(['security']).then(me => { if (me) load(); });
+</script>
+</body>
+</html>

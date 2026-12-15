@@ -88,6 +88,13 @@ function releaseAccess(platform, employee, reason) {
   return { ok: true };
 }
 
-// TODO (Sprint 2): createGitHub, createPayroll, and the "remove account" / "change access" versions.
+// Removes an account for good, because the employee has left.
+function removeAccess(platform, employee) {
+  if (isSwitchedToFail(platform)) return { ok: false, message: `${platform} could not remove access: simulated connection error` };
+  db.prepare("UPDATE mock_accounts SET status = 'Removed' WHERE employee_id = ? AND platform = ?").run(employee.id, platform);
+  return { ok: true };
+}
 
-module.exports = { createGmail, createSlack, holdAccess, releaseAccess, slackChannel };
+// TODO (Sprint 2): createGitHub, createPayroll, and the "change access" version.
+
+module.exports = { createGmail, createSlack, holdAccess, releaseAccess, removeAccess, slackChannel };

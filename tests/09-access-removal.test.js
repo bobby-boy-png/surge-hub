@@ -191,6 +191,19 @@ describe('PB-12: Retry a failed platform', () => {
     assert.equal((await page(id)).employee.status, 'Active');
   });
 
+  test('A retried Slack account gets the same name as their Gmail, also for a second person with that name', async () => {
+    const slackName = id => app.db.prepare("SELECT identifier FROM mock_accounts WHERE platform = 'Slack' AND employee_id = ?").get(id).identifier;
+    for (const [joined, name] of [['2026-01-05', 'retry.name'], ['2026-01-06', 'retry.name2']]) {
+      setFail(app.db, 'Slack', true);
+      const id = (await hr.post('/api/employees', newHire({ full_name: 'Retry Name', date_of_joining: joined }))).data.id;
+      resetSwitches(app.db);
+      const { employee: e, latestEvent } = await page(id);
+      assert.equal(e.work_email, name + '@surge.test');
+      await retry(latestEvent.id, 'Slack');
+      assert.equal(slackName(id), '@' + name);
+    }
+  });
+
   test('An old failure cannot be retried after a newer change', async () => {
     const id = await hire('Retry Old');
     setFail(app.db, 'Slack', true);

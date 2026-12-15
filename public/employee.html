@@ -126,12 +126,12 @@ function showDetails() {
   const canExit = !exit && (e.status === 'Active' || e.status === 'On Leave');
   const manager = e.manager_id ? `<a href="/employee.html?id=${Number(e.manager_id)}">${escapeHtml(e.manager)}</a>` : '—';
   detailsCard.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+    <div class="card-head">
       <h2>Details</h2>
-      <div style="display:flex;gap:10px">
-        ${leaveAction ? `<button type="button" class="secondary" id="leaveBtn">${leaveAction === 'start' ? 'Start leave' : 'End leave'}</button>` : ''}
-        ${canExit ? '<button type="button" class="secondary" id="exitBtn">Exit</button>' : ''}
-        ${canEdit ? '<button type="button" class="secondary" id="editBtn">Edit</button>' : ''}
+      <div class="actions">
+        ${canEdit ? '<button type="button" class="secondary" id="editBtn" title="Change position, team, manager or date of joining">Edit details</button>' : ''}
+        ${leaveAction ? `<button type="button" class="secondary" id="leaveBtn" title="${leaveAction === 'start' ? 'Pause their accounts until the leave ends' : 'Give their accounts back'}">${leaveAction === 'start' ? 'Start leave' : 'End leave'}</button>` : ''}
+        ${canExit ? '<button type="button" class="secondary danger" id="exitBtn" title="They are leaving the company: remove their accounts on the last working day">Exit employee</button>' : ''}
       </div>
     </div>
     <dl class="details">
@@ -151,7 +151,7 @@ function showExitForm() {
   saved.classList.add('hidden');
   detailsCard.innerHTML = `
     <form id="exitForm" novalidate>
-      <h2>Record exit</h2>
+      <h2>Exit ${escapeHtml(employee.full_name)}</h2>
       <p class="muted" style="margin:-6px 0 16px">All their accounts are removed on the last working day. If that day is today or earlier, they are removed straight away. This cannot be undone.</p>
       <div class="form-grid">
         <div class="field" data-field="last_working_day">
@@ -162,7 +162,7 @@ function showExitForm() {
       </div>
       <div id="exitMsg" class="alert err hidden" role="alert" style="margin-top:14px"></div>
       <div class="form-actions">
-        <button type="submit" id="confirmExitBtn">Record exit</button>
+        <button type="submit" class="danger" id="confirmExitBtn">Record exit</button>
         <button type="button" class="secondary" id="cancelExitBtn">Cancel</button>
       </div>
     </form>`;
@@ -175,10 +175,10 @@ async function saveExit(event) {
   event.preventDefault();   // stop the browser reloading the page
   clearFieldErrors(exitForm);
   exitMsg.classList.add('hidden');
-  confirmExitBtn.disabled = true;
+  confirmExitBtn.disabled = true; confirmExitBtn.textContent = 'Saving…';
   const r = await api(`/api/employees/${employee.id}/exit`, { method: 'POST', body: { last_working_day: last_working_day.value } });
   if (r.ok) return load();   // the message at the top of the page now says what happened
-  confirmExitBtn.disabled = false;
+  confirmExitBtn.disabled = false; confirmExitBtn.textContent = 'Record exit';
   if (r.status === 400 && r.data.errors) return showFieldErrors(exitForm, r.data.errors);
   exitMsg.textContent = r.data.error || 'Could not record the exit. Please try again.';
   exitMsg.classList.remove('hidden');
@@ -186,11 +186,12 @@ async function saveExit(event) {
 
 // Starts or ends leave, then says what happened to their accounts
 async function changeLeave(action) {
-  leaveBtn.disabled = true;
+  const label = leaveBtn.textContent;
+  leaveBtn.disabled = true; leaveBtn.textContent = 'Saving…';
   const r = await api(`/api/employees/${employee.id}/leave`, { method: 'POST', body: { action } });
   if (!r.ok) {
     showSaved('err', r.data.error || 'Could not change the leave. Please try again.');
-    leaveBtn.disabled = false;
+    leaveBtn.disabled = false; leaveBtn.textContent = label;
     return;
   }
   const failed = await load();   // the tools that failed in the event we just made

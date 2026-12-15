@@ -26,7 +26,7 @@ Status: **Sprint 1 done.** New hires, leave, tool restrictions and exits publish
 These are **test accounts with a published password**. Do not put the app on a public URL with them (see [Not ready for hosting](#not-ready-for-hosting-yet)).
 
 ### Useful commands
-- `npm run seed`        reset the database to the dummy data (**deletes everything** in it first)
+- `npm run seed`        reset the database to the dummy data: 26 employees in Engineering, HR, IT and Security (**deletes everything** in it first)
 - `npm run seed:empty`  reset to only the 5 logins and the 5 staff behind them (with their Gmail and Slack accounts), no events and no new hires (use this before the manual test cases)
 - `npm run dev`         restart automatically when you change a file
 - `npm test`            run the 43 test cases from the test case document
@@ -41,9 +41,9 @@ These are **test accounts with a published password**. Do not put the app on a p
 - See all employees, search by name, filter by status (Pending, Active, On Leave, Exited).
 - Add a new hire: full name, position, team, manager and date of joining. Position and team are free text, with suggestions; any Active employee can be chosen as the manager. Each field shows its own error if it is missing or wrong. After saving, a message says whether the person became Active or is still Pending (and which platform failed).
 - Open an employee to see their details, the latest event with the result per platform (and the error message if one failed), and the Gmail and Slack accounts created for them.
-- Edit an employee's position, team, manager and date of joining (the **Edit** button on the employee page). The form uses the same checks as adding a hire, and after saving a message says which fields changed.
+- Edit an employee's position, team, manager and date of joining (the **Edit details** button on the employee page). The form uses the same checks as adding a hire, and after saving a message says which fields changed.
 - Start or end an employee's leave (the **Start leave** / **End leave** button on the employee page).
-- Record an exit with the last working day (the **Exit** button on the employee page). Their access is removed on that day.
+- Record an exit with the last working day (the **Exit employee** button on the employee page). Their access is removed on that day.
 
 **IT** (Dashboard, Event Log and Access)
 - Failure notice: the dashboard lists failures that still need attention, each with a link to its event. It checks again every 30 seconds.

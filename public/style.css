@@ -80,6 +80,16 @@ button:hover { background: #333; }
 button:disabled { opacity: .55; cursor: default; }
 button.secondary { background: var(--surface); color: var(--ink); border-color: #cfcfcf; }
 button.secondary:hover { background: var(--hover); }
+/* For actions that cannot be undone. With .secondary it is only outlined, so it does not shout. */
+button.danger { background: var(--red); border-color: var(--red); }
+button.danger:hover { background: #7f0d17; }
+button.danger.secondary { background: var(--surface); color: var(--red); border-color: var(--red); }
+button.danger.secondary:hover { background: var(--red-bg); }
+
+/* A card title with buttons on the right. On a narrow screen the buttons move under the title. */
+.card-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+.card-head h2 { margin: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* Messages under forms */
 .alert { border-radius: 8px; padding: 10px 14px; font-size: 14px; }

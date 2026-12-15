@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Team - Surge Hub</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header></header>
+<main>
+  <div class="page-head">
+    <div>
+      <h1>My Team</h1>
+      <p>The people who report to you, their accounts, and the latest change for each of them.</p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <input id="searchBox" type="search" placeholder="Search by name" aria-label="Search by name">
+    <select id="statusFilter" aria-label="Filter by status">
+      <option value="">All statuses</option>
+      <option>Pending</option><option>Active</option><option>On Leave</option><option>Exited</option>
+    </select>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Joined</th><th>Status</th><th>Accounts</th><th>Latest event</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</main>
+
+<script src="app.js"></script>
+<script>
+let latestSearch = 0;   // if the user types fast, only the newest search result is shown
+
+async function load() {
+  const thisSearch = ++latestSearch;
+  const r = await api('/api/team?' + new URLSearchParams({ search: searchBox.value.trim(), status: statusFilter.value }));
+  if (thisSearch !== latestSearch) return;
+  if (!r.ok) {
+    rows.innerHTML = '<tr><td colspan="5" class="empty">Could not load your team. Please reload the page.</td></tr>';
+    return;
+  }
+  const filtered = searchBox.value || statusFilter.value;
+  count.textContent = `${r.data.length} ${r.data.length === 1 ? 'person' : 'people'}`;
+  rows.innerHTML = r.data.length ? r.data.map(e => `
+    <tr>
+      <td><strong>${escapeHtml(e.full_name)}</strong> <span class="sub">${escapeHtml(e.position)} · ${escapeHtml(e.team)}</span></td>
+      <td class="nowrap">${escapeHtml(formatDate(e.date_of_joining))}</td>
+      <td>${badge(e.status)}</td>
+      <td>${accountsHtml(e.accounts)}</td>
+      <td>${latestEventHtml(e.latestEvent)}</td>
+    </tr>`).join('')
+    : `<tr><td colspan="5" class="empty">${filtered ? 'Nobody in your team matches' : 'Nobody reports to you yet'}</td></tr>`;
+}
+
+function accountsHtml(accounts) {
+  if (accounts.length === 0) return '<span class="muted">No accounts</span>';
+  return accounts.map(a => `<div class="account-line">${escapeHtml(a.platform)} ${badge(a.status)}</div>`).join('');
+}
+
+function latestEventHtml(event) {
+  if (!event) return '<span class="muted">No events yet</span>';
+  return `${escapeHtml(event.type)} ${badge(event.overall_status)}
+    <span class="sub">${escapeHtml(formatDateTime(event.created_at))}</span>`;
+}
+
+// Wait until the user stops typing for a moment before searching
+let typingTimer;
+searchBox.oninput = () => {
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(load, 250);
+};
+statusFilter.onchange = load;
+
+renderHeader(['manager']).then(me => { if (me) load(); });
+</script>
+</body>
+</html>

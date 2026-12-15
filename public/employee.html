@@ -58,6 +58,7 @@ async function load() {
       ${myAccounts.length ? accountsHtml(myAccounts) : '<p class="muted" style="margin:0">No accounts have been created for this employee.</p>'}
     </div>`;
   showDetails();
+  return results.filter(x => x.status === 'Failed').map(x => x.platform);
 }
 
 function latestEventHtml(ev, results) {
@@ -69,7 +70,7 @@ function latestEventHtml(ev, results) {
           ${x.message ? `<span class="msg">${escapeHtml(x.message)}</span>` : ''}
         </div>`).join('')
     : '<p class="muted">No platform has processed this event yet.</p>';
-  const failedNote = ev.overall_status === 'Failed'
+  const failedNote = ev.overall_status === 'Failed' && ev.type === 'Hired'
     ? '<p class="muted" style="margin:14px 0 0">A platform failed, so this employee stays Pending. Retrying a failed platform comes in Sprint 2.</p>'
     : '';
   return `
@@ -105,11 +106,15 @@ function showNotFound() {
 function showDetails() {
   const e = employee;
   const canEdit = e.status !== 'Exited';
+  const leaveAction = { Active: 'start', 'On Leave': 'end' }[e.status];   // nothing for Pending or Exited
   const manager = e.manager_id ? `<a href="/employee.html?id=${Number(e.manager_id)}">${escapeHtml(e.manager)}</a>` : '—';
   detailsCard.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
       <h2>Details</h2>
-      ${canEdit ? '<button type="button" class="secondary" id="editBtn">Edit</button>' : ''}
+      <div style="display:flex;gap:10px">
+        ${leaveAction ? `<button type="button" class="secondary" id="leaveBtn">${leaveAction === 'start' ? 'Start leave' : 'End leave'}</button>` : ''}
+        ${canEdit ? '<button type="button" class="secondary" id="editBtn">Edit</button>' : ''}
+      </div>
     </div>
     <dl class="details">
       <div><dt>Position</dt><dd>${escapeHtml(e.position)}</dd></div>
@@ -120,6 +125,31 @@ function showDetails() {
       <div><dt>Employee ID</dt><dd>${escapeHtml(e.id)}</dd></div>
     </dl>`;
   if (canEdit) editBtn.onclick = showEditForm;
+  if (leaveAction) leaveBtn.onclick = () => changeLeave(leaveAction);
+}
+
+// Starts or ends leave, then says what happened to their accounts
+async function changeLeave(action) {
+  leaveBtn.disabled = true;
+  const r = await api(`/api/employees/${employee.id}/leave`, { method: 'POST', body: { action } });
+  if (!r.ok) {
+    showSaved('err', r.data.error || 'Could not change the leave. Please try again.');
+    leaveBtn.disabled = false;
+    return;
+  }
+  const failed = await load();   // the tools that failed in the event we just made
+  const done = action === 'start' ? 'is now On Leave' : 'is back and Active';
+  if (failed.length) {
+    showSaved('err', `${employee.full_name} ${done}, but their ${failed.join(' and ')} access was not changed. IT can see the error.`);
+  } else {
+    showSaved('ok', `${employee.full_name} ${done}. Their accounts are ${action === 'start' ? 'paused' : 'no longer paused'}.`);
+  }
+}
+
+// kind is 'ok' (green) or 'err' (red). textContent shows names as plain text, so no escaping is needed.
+function showSaved(kind, text) {
+  saved.className = 'alert ' + kind;
+  saved.textContent = text;
 }
 
 async function showEditForm() {
@@ -208,13 +238,10 @@ async function saveEdit(event) {
   // Saved: reload the page content, then say what changed
   const changed = r.data.changed;
   await load();
-  if (changed.length === 0) {
-    saved.textContent = 'Nothing was changed.';
-  } else {
-    saved.textContent = changed.map(field => LABELS[field]).join(', ') + ' updated.';
-    if (changed.includes('team')) saved.textContent += ' Their Slack channel was not changed (Sprint 2).';
-  }
-  saved.classList.remove('hidden');
+  let text = 'Nothing was changed.';
+  if (changed.length > 0) text = changed.map(field => LABELS[field]).join(', ') + ' updated.';
+  if (changed.includes('team')) text += ' Their Slack channel was not changed (Sprint 2).';
+  showSaved('ok', text);
 }
 
 renderHeader(['hr']).then(me => { if (me) load(); });

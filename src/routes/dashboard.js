@@ -13,4 +13,22 @@ router.get('/', requireRole('it'), (req, res) => {
   });
 });
 
+// GET /api/dashboard/alerts  (failures IT still has to look at, newest first)
+// A failure is left out once the same change has worked later for that person and platform,
+// or when the failure was pausing accounts for leave and the leave has since ended.
+router.get('/alerts', requireRole('it'), (req, res) => {
+  res.json(db.prepare(`
+    SELECT ev.id, ev.type, ev.created_at, e.full_name AS employee, r.platform, r.message
+    FROM platform_results r
+    JOIN events ev ON ev.id = r.event_id
+    JOIN employees e ON e.id = ev.employee_id
+    WHERE r.status = 'Failed' AND NOT EXISTS (
+      SELECT 1 FROM platform_results r2
+      JOIN events ev2 ON ev2.id = r2.event_id
+      WHERE ev2.id > ev.id AND ev2.employee_id = ev.employee_id
+        AND r2.platform = r.platform AND r2.status = 'Success'
+        AND (ev2.type = ev.type OR (ev.type = 'Leave started' AND ev2.type = 'Leave ended')))
+    ORDER BY r.id DESC`).all());
+});
+
 module.exports = router;

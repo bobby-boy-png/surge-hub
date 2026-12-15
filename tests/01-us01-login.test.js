@@ -19,13 +19,13 @@ describe('US-01: Login with roles', () => {
     actual(t, `logged in as hr, home ${homeFor('hr')}, menu [${menuFor('hr')}]`);
   });
 
-  test('TC-02 (AC 1.1) IT login: Dashboard, menu has Dashboard and Event Log', async t => {
+  test('TC-02 (AC 1.1) IT login: Dashboard, menu has Dashboard, Event Log and Access', async t => {
     const it = client(app.base);
     const r = await it.login('it@surge.test');
     assert.equal(r.status, 200);
     assert.equal(r.data.role, 'it');
     assert.equal(homeFor('it'), '/dashboard.html');
-    assert.deepEqual(menuFor('it'), ['Dashboard', 'Event Log']);
+    assert.deepEqual(menuFor('it'), ['Dashboard', 'Event Log', 'Access']);
     assert.equal((await it.get('/api/dashboard')).status, 200);
     actual(t, `logged in as it, home ${homeFor('it')}, menu [${menuFor('it')}]`);
   });
@@ -102,13 +102,15 @@ describe('US-01: Login with roles', () => {
     actual(t, 'after logout the old session gets 401, so the page sends the user to the login page');
   });
 
-  test('TC-43 (AC 1.1, 1.5) Other roles log in: placeholder page, "Access denied" elsewhere', async t => {
-    for (const role of ['security', 'manager', 'employee']) {
+  test('TC-43 (AC 1.1, 1.5) Other roles log in: their own page, "Access denied" elsewhere', async t => {
+    const pages = { security: ['audit.html', 'Audit Trail'], manager: ['team.html', 'My Team'], employee: ['my-access.html', 'My Access'] };
+    for (const [role, [file, menu]] of Object.entries(pages)) {
       const c = client(app.base);
       const r = await c.login(`${role}@surge.test`);
       assert.equal(r.status, 200, `${role} logs in`);
-      assert.equal(homeFor(role), '/placeholder.html');
-      assert.deepEqual(menuFor(role), [], `${role} has no menu`);
+      assert.equal(homeFor(role), '/' + file);
+      assert.deepEqual(menuFor(role), [menu]);
+      assert.deepEqual(pageRoles(file), [role], `only ${role} can open ${file}`);
       for (const url of ['/api/employees', '/api/dashboard', '/api/events']) {
         const blocked = await c.get(url);
         assert.equal(blocked.status, 403, `${role} ${url}`);
@@ -116,6 +118,6 @@ describe('US-01: Login with roles', () => {
       }
       await c.logout();
     }
-    actual(t, 'security, manager and employee: placeholder home page, no menu, Employees/Dashboard/Event Log "Access denied"');
+    actual(t, 'security, manager and employee: own home page and one menu link, Employees/Dashboard/Event Log "Access denied"');
   });
 });

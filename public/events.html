@@ -102,7 +102,13 @@ statusFilter.onchange = () => {
   history.replaceState(null, '', statusFilter.value ? '?status=' + encodeURIComponent(statusFilter.value) : location.pathname);
   load();
 };
-renderHeader(['it']).then(me => { if (me) load(); });
+// The dashboard notice links to one event, e.g. events.html?status=Failed&event=12
+const linkedEvent = Number(new URLSearchParams(location.search).get('event'));
+renderHeader(['it']).then(async me => {
+  if (!me) return;
+  await load();
+  if (linkedEvent) show(linkedEvent);
+});
 </script>
 </body>
 </html>

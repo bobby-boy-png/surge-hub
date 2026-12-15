@@ -2,10 +2,11 @@
 const router = require('express').Router();
 const db = require('../db');
 const { requireRole } = require('../middleware');
+const { listAccounts } = require('../services/accessService');
 
 // GET /api/mock/accounts
 router.get('/accounts', requireRole('hr', 'it'), (req, res) => {
-  res.json(db.prepare('SELECT platform, identifier, channels, status, employee_id FROM mock_accounts ORDER BY id').all());
+  res.json(listAccounts());
 });
 
 // GET /api/mock/settings

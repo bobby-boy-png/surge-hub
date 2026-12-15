@@ -21,7 +21,13 @@ async function api(url, options = {}) {
 
 // The first page each role sees after logging in.
 function homeFor(role) {
-  return { hr: '/employees.html', it: '/dashboard.html' }[role] || '/placeholder.html';   // Sprint 2: other roles
+  return {
+    hr: '/employees.html',
+    it: '/dashboard.html',
+    security: '/audit.html',
+    manager: '/team.html',
+    employee: '/my-access.html',
+  }[role];
 }
 
 // A coloured status label, e.g. badge('Active'). The colour depends on the status.
@@ -31,6 +37,11 @@ const BADGE_COLOURS = {
   'On Leave': 'blue',
   Failed: 'red',
   Exited: 'grey',
+  // Accounts
+  Paused: 'blue',
+  Restricted: 'red',
+  'Not ready': 'amber',
+  Removed: 'grey',
 };
 function badge(status) {
   return `<span class="badge ${BADGE_COLOURS[status] || 'grey'}">${escapeHtml(status)}</span>`;
@@ -91,7 +102,10 @@ async function renderHeader(allowedRoles) {
   // Menu links for each role. The link for the current page is highlighted.
   const links = {
     hr: [['/employees.html', 'Employees']],
-    it: [['/dashboard.html', 'Dashboard'], ['/events.html', 'Event Log']],
+    it: [['/dashboard.html', 'Dashboard'], ['/events.html', 'Event Log'], ['/access.html', 'Access']],
+    security: [['/audit.html', 'Audit Trail']],
+    manager: [['/team.html', 'My Team']],
+    employee: [['/my-access.html', 'My Access']],
   }[me.role] || [];
   const here = location.pathname === '/employee.html' ? '/employees.html' : location.pathname;   // detail page belongs to Employees
   const nav = links.map(([href, text]) => `<a href="${href}"${href === here ? ' class="active"' : ''}>${text}</a>`).join('');

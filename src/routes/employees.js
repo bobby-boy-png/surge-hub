@@ -3,6 +3,7 @@ const db = require('../db');
 const { requireRole } = require('../middleware');
 const { publishEvent } = require('../services/eventService');
 const { slackChannel } = require('../connectors/mockPlatforms');
+const { isRealDate } = require('../dates');
 
 // GET /api/employees/managers
 // Anyone who is Active can be chosen as a manager (for example an HR Executive can manage HR staff).
@@ -101,6 +102,26 @@ router.put('/:id', requireRole('hr'), (req, res) => {
   res.json({ id: employee.id, changed });
 });
 
+// POST /api/employees/:id/leave   body: { "action": "start" } or { "action": "end" }
+// Their status changes straight away. Their accounts are paused during leave and work again afterwards.
+router.post('/:id/leave', requireRole('hr'), (req, res) => {
+  const action = req.body && req.body.action;
+  if (action !== 'start' && action !== 'end') return res.status(400).json({ error: 'The action must be "start" or "end"' });
+
+  const employee = db.prepare('SELECT * FROM employees WHERE id = ?').get(req.params.id);
+  if (!employee) return res.status(404).json({ error: 'Employee not found' });
+
+  const needed = action === 'start' ? 'Active' : 'On Leave';
+  if (employee.status !== needed) {
+    return res.status(409).json({ error: `${employee.full_name} is ${employee.status}. Leave can only ${action} for someone who is ${needed}.` });
+  }
+
+  const newStatus = action === 'start' ? 'On Leave' : 'Active';
+  db.prepare('UPDATE employees SET status = ? WHERE id = ?').run(newStatus, employee.id);
+  const eventId = publishEvent(action === 'start' ? 'Leave started' : 'Leave ended', employee, req.session.user.id);
+  res.json({ id: employee.id, status: newStatus, eventId });
+});
+
 // ---------- Helpers ----------
 
 function hasErrors(errors) {
@@ -110,13 +131,6 @@ function hasErrors(errors) {
 // Trims text. Anything that is missing or not text becomes ''.
 function cleanText(value) {
   return typeof value === 'string' ? value.trim() : '';
-}
-
-// True if text is a real calendar date written as YYYY-MM-DD (so "2026-02-30" and "banana" are rejected).
-function isRealDate(text) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
-  const date = new Date(text + 'T00:00:00Z');
-  return !isNaN(date) && date.toISOString().slice(0, 10) === text;
 }
 
 // Checks the employee form (used when adding and when editing).

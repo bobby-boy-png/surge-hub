@@ -1,27 +1,46 @@
 // Publishes an event: saves it, lets each platform act on it, and saves every platform's result.
 const crypto = require('crypto');
 const db = require('../db');
-const { createGmail, createSlack } = require('../connectors/mockPlatforms');
+const { createGmail, createSlack, holdAccess, releaseAccess } = require('../connectors/mockPlatforms');
 
-// Which platforms act on which event type (Sprint 1: only 'Hired').
+// Platforms that create an account for every new hire.
 const PLATFORMS_FOR_EVENT = {
   Hired: [
     { name: 'Google Workspace', run: createGmail },
     { name: 'Slack', run: createSlack },
   ],
 };
+const HIRE_PLATFORMS = PLATFORMS_FOR_EVENT.Hired.map(platform => platform.name);
+
+// Events that block or unblock accounts the employee already has.
+const ACCESS_CHANGES = {
+  'Leave started':     (platform, employee) => holdAccess(platform, employee, 'On Leave'),
+  'Leave ended':       (platform, employee) => releaseAccess(platform, employee, 'On Leave'),
+  'Access restricted': (platform, employee) => holdAccess(platform, employee, 'Restricted'),
+  'Access restored':   (platform, employee) => releaseAccess(platform, employee, 'Restricted'),
+};
+
+// The platforms that must act on an event, each as { name, run }.
+function platformsFor(type, employee, onlyPlatform) {
+  const change = ACCESS_CHANGES[type];
+  if (!change) return PLATFORMS_FOR_EVENT[type] || [];
+  return db.prepare("SELECT DISTINCT platform FROM mock_accounts WHERE employee_id = ? AND status = 'Active'").all(employee.id)
+    .filter(account => !onlyPlatform || account.platform === onlyPlatform)
+    .map(account => ({ name: account.platform, run: person => change(account.platform, person) }));
+}
 
 // overall_status of an event:
 //   Pending = no platform has processed it (for example an event type no platform handles yet, like 'Exited')
 //   Success = every platform succeeded
 //   Failed  = at least one platform failed (platform_results says which one and why)
-function publishEvent(type, employee, userId) {
+// onlyPlatform: give a platform name to change just that one (used when IT restricts a tool).
+function publishEvent(type, employee, userId, onlyPlatform = null) {
   const eventId = db.prepare(`INSERT INTO events (event_uid, type, employee_id, payload, created_by, overall_status)
     VALUES (?, ?, ?, ?, ?, 'Pending')`)
     .run(crypto.randomUUID(), type, employee.id, JSON.stringify({ name: employee.full_name }), userId)
     .lastInsertRowid;
 
-  const platforms = PLATFORMS_FOR_EVENT[type] || [];
+  const platforms = platformsFor(type, employee, onlyPlatform);
   if (platforms.length === 0) return eventId;   // nothing handles this event, so it stays Pending
 
   const saveResult = db.prepare('INSERT INTO platform_results (event_id, platform, status, message) VALUES (?, ?, ?, ?)');
@@ -57,4 +76,4 @@ function publishEvent(type, employee, userId) {
   return eventId;
 }
 
-module.exports = { publishEvent };
+module.exports = { publishEvent, HIRE_PLATFORMS };

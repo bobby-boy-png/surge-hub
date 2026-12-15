@@ -15,13 +15,15 @@
       <p>How the platforms are doing with every event so far. Click a number to see those events.</p>
     </div>
   </div>
+  <!-- Shown only when something failed and still needs IT -->
+  <div id="notice" class="notice hidden" role="alert"></div>
   <div class="stats" id="cards"><div class="card muted">Loading…</div></div>
 </main>
 
 <script src="app.js"></script>
 <script>
-renderHeader(['it']).then(async me => {
-  if (!me) return;   // wrong role: renderHeader already showed "no access"
+async function load() {
+  showAlerts();
   const r = await api('/api/dashboard');
   if (!r.ok) { cards.innerHTML = '<div class="alert err">Could not load the dashboard.</div>'; return; }
   const d = r.data;
@@ -38,6 +40,27 @@ renderHeader(['it']).then(async me => {
       <div class="value">${escapeHtml(value)}</div>
       <div class="hint">${escapeHtml(hint)}</div>
     </a>`).join('');
+}
+
+// The failure notice: the newest 5 problems, each with a link to its event
+async function showAlerts() {
+  const r = await api('/api/dashboard/alerts');
+  if (!r.ok) return;
+  const alerts = r.data;
+  notice.classList.toggle('hidden', alerts.length === 0);
+  notice.innerHTML = `
+    <h2>${alerts.length} ${alerts.length === 1 ? 'failure needs' : 'failures need'} your attention</h2>
+    <ul>${alerts.slice(0, 5).map(a => `
+      <li><a href="/events.html?status=Failed&event=${Number(a.id)}">${escapeHtml(a.employee)}: ${escapeHtml(a.type)}</a>
+        failed on ${escapeHtml(a.platform)} (${escapeHtml(formatDateTime(a.created_at))})</li>`).join('')}
+    </ul>
+    ${alerts.length > 5 ? '<a href="/events.html?status=Failed">See all failed events</a>' : ''}`;
+}
+
+renderHeader(['it']).then(me => {
+  if (!me) return;             // wrong role: renderHeader already showed "Access denied"
+  load();
+  setInterval(load, 30000);    // check again every 30 seconds, so IT does not have to reload the page
 });
 </script>
 </body>

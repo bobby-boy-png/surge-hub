@@ -15,6 +15,7 @@ db.exec(`
   DELETE FROM platform_results;
   DELETE FROM events;
   DELETE FROM mock_accounts;
+  DELETE FROM access_holds;
   DELETE FROM users;
   DELETE FROM employees;
   DELETE FROM sqlite_sequence;
@@ -71,6 +72,11 @@ if (EMPTY) {
 
 addGmailAndSlack(7, 'sanduni.perera', '#general,#hr');
 addAccount.run('Google Workspace', 6, 'tharindu.silva@surge.test', null);   // Tharindu has Gmail but no Slack
+
+// Sanduni is on leave, so her accounts are paused
+const addHold = db.prepare("INSERT INTO access_holds (employee_id, platform, reason) VALUES (?, ?, 'On Leave')");
+addHold.run(7, 'Google Workspace');
+addHold.run(7, 'Slack');
 
 // 5. A few events, so the Event Log and Dashboard have something to show.
 //    created_by is 1 and payload is '{}' for all of them.

@@ -12,6 +12,10 @@ app.use('/api/auth', require('./src/routes/auth'));
 app.use('/api/employees', require('./src/routes/employees'));
 app.use('/api/events', require('./src/routes/events'));
 app.use('/api/dashboard', require('./src/routes/dashboard'));
+app.use('/api/audit', require('./src/routes/audit'));
+app.use('/api/access', require('./src/routes/access'));
+app.use('/api/team', require('./src/routes/team'));
+app.use('/api/my-access', require('./src/routes/myAccess'));
 app.use('/api/mock', require('./src/routes/mock'));
 
 // Last safety net: any error that a route did not handle is answered with JSON, never an HTML error page.

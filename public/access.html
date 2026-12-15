@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Access - Surge Hub</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header></header>
+<main>
+  <div class="page-head">
+    <div>
+      <h1>Access</h1>
+      <p>Block one tool for one employee, for example after a security concern. Every change is saved as an event.</p>
+    </div>
+  </div>
+
+  <div id="msg" class="alert hidden" role="status" style="margin-bottom:20px"></div>
+  <div class="toolbar">
+    <input id="searchBox" type="search" placeholder="Search by name" aria-label="Search by name">
+    <span class="count" id="count"></span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Employee</th><th>Tool</th><th>Account</th><th>Access</th><th></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</main>
+
+<script src="app.js"></script>
+<script>
+let accounts = [];   // as last loaded from the server
+
+async function load() {
+  const r = await api('/api/access');
+  if (!r.ok) {
+    rows.innerHTML = '<tr><td colspan="5" class="empty">Could not load the accounts. Please reload the page.</td></tr>';
+    return;
+  }
+  accounts = r.data;
+  showRows();
+}
+
+function showRows() {
+  const text = searchBox.value.trim().toLowerCase();
+  const list = accounts.filter(a => a.full_name.toLowerCase().includes(text));
+  count.textContent = `${list.length} ${list.length === 1 ? 'account' : 'accounts'}`;
+  rows.innerHTML = list.length ? list.map(a => {
+    const restricted = a.status === 'Restricted';
+    return `
+    <tr>
+      <td>${escapeHtml(a.full_name)} <span class="sub">${escapeHtml(a.team)}</span></td>
+      <td>${escapeHtml(a.platform)}</td>
+      <td>${escapeHtml(a.identifier)}</td>
+      <td>${badge(a.status)}</td>
+      <td><button type="button" class="secondary" data-id="${Number(a.employee_id)}" data-platform="${escapeHtml(a.platform)}"
+        data-restrict="${restricted ? 'no' : 'yes'}">${restricted ? 'Allow again' : 'Restrict'}</button></td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="5" class="empty">No accounts found</td></tr>';
+}
+searchBox.oninput = showRows;
+
+rows.onclick = async e => {
+  const button = e.target.closest('button[data-id]');
+  if (!button) return;
+  const { id, platform, restrict } = button.dataset;
+  const person = accounts.find(a => a.employee_id === Number(id)).full_name;
+  button.disabled = true;
+
+  const r = await api('/api/access/' + id, { method: 'POST', body: { platform, restricted: restrict === 'yes' } });
+  let error = null;
+  if (!r.ok) error = r.data.error || 'Could not change the access. Please try again.';
+  else if (r.data.result === 'Failed') error = `Nothing was changed for ${person}. ${r.data.message}`;
+
+  msg.className = 'alert ' + (error ? 'err' : 'ok');
+  msg.textContent = error || (restrict === 'yes'
+    ? `${person} can no longer use ${platform}.`
+    : `The restriction on ${platform} was removed for ${person}.${r.data.status === 'Paused' ? ' It stays paused until their leave ends.' : ''}`);
+  load();
+};
+
+renderHeader(['it']).then(me => { if (me) load(); });
+</script>
+</body>
+</html>

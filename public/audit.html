@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audit Trail - Surge Hub</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header></header>
+<main>
+  <div class="page-head">
+    <div>
+      <h1>Audit Trail</h1>
+      <p>Who did what, when, to which tool, and whether it worked. Any filters can be combined.</p>
+    </div>
+    <a class="button" id="exportLink" href="/api/audit/export.csv">Export CSV</a>
+  </div>
+
+  <div class="toolbar">
+    <input id="searchBox" type="search" placeholder="Name or employee ID" aria-label="Search by name or employee ID">
+    <select id="toolFilter" aria-label="Filter by tool">
+      <option value="">All tools</option>
+      <option>Google Workspace</option><option>Slack</option><option>GitHub</option><option>Payroll</option>
+    </select>
+    <select id="typeFilter" aria-label="Filter by event"><option value="">All events</option></select>
+    <label class="inline">From <input id="fromDate" type="date"></label>
+    <label class="inline">To <input id="toDate" type="date"></label>
+    <button type="button" class="secondary" id="clearBtn">Clear</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div id="msg" class="alert err hidden" role="alert" style="margin-bottom:14px"></div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Event</th><th>Time</th><th>Employee</th><th>What happened</th><th>Tool</th><th>Result</th><th>Done by</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</main>
+
+<script src="app.js"></script>
+<script>
+let latestSearch = 0;   // if the user types fast, only the newest search result is shown
+
+async function load() {
+  const thisSearch = ++latestSearch;
+  const filters = new URLSearchParams({
+    search: searchBox.value.trim(),
+    platform: toolFilter.value,
+    type: typeFilter.value,
+    from: fromDate.value,
+    to: toDate.value,
+    tz: -new Date().getTimezoneOffset(),   // so the dates mean days in the viewer's own time zone
+  });
+  const r = await api('/api/audit?' + filters);
+  if (thisSearch !== latestSearch) return;   // an older search finished late: ignore it
+
+  msg.classList.toggle('hidden', r.ok);
+  exportLink.classList.toggle('hidden', !r.ok);
+  if (!r.ok) {
+    msg.textContent = r.data.error || 'Could not load the audit trail. Please try again.';
+    count.textContent = '';
+    rows.innerHTML = '';
+    return;
+  }
+
+  exportLink.href = '/api/audit/export.csv?' + filters;   // the file gets the same filters as the table
+  const list = r.data.rows;
+  count.textContent = `${list.length} ${list.length === 1 ? 'row' : 'rows'}`;
+  rows.innerHTML = list.length ? list.map(x => `
+    <tr>
+      <td class="num">${escapeHtml(x.event_id)}</td>
+      <td class="nowrap">${escapeHtml(x.time.slice(0, 16))}</td>
+      <td>${escapeHtml(x.employee)} <span class="sub">ID ${escapeHtml(x.employee_id)}</span></td>
+      <td>${escapeHtml(x.type)}</td>
+      <td>${escapeHtml(x.platform || '—')}</td>
+      <td>${badge(x.result)}${x.message ? `<span class="sub">${escapeHtml(x.message)}</span>` : ''}</td>
+      <td>${escapeHtml(x.done_by || '—')}</td>
+    </tr>`).join('')
+    : '<tr><td colspan="7" class="empty">Nothing found</td></tr>';
+
+  // Fill the event dropdown once, with the events that really exist
+  if (typeFilter.options.length === 1) {
+    typeFilter.insertAdjacentHTML('beforeend', r.data.types.map(type => `<option>${escapeHtml(type)}</option>`).join(''));
+  }
+}
+
+// Wait until the user stops typing for a moment before searching
+let typingTimer;
+searchBox.oninput = () => {
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(load, 250);
+};
+toolFilter.onchange = typeFilter.onchange = fromDate.onchange = toDate.onchange = load;
+clearBtn.onclick = () => {
+  for (const field of [searchBox, toolFilter, typeFilter, fromDate, toDate]) field.value = '';
+  load();
+};
+
+renderHeader(['security']).then(me => { if (me) load(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Access - Surge Hub</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header></header>
+<main>
+  <div class="page-head">
+    <div>
+      <h1>My Access</h1>
+      <p>Your accounts, and whether they are ready to use.</p>
+    </div>
+  </div>
+  <div id="content"><div class="card muted">Loading…</div></div>
+</main>
+
+<script src="app.js"></script>
+<script>
+// What each status means for the employee
+const EXPLAIN = {
+  Active: 'Ready to use.',
+  Paused: 'Paused while you are on leave. It comes back when your leave ends.',
+  Restricted: 'IT has blocked this tool for you. Please contact IT.',
+  Removed: 'This account has been removed.',
+  'Not ready': 'This account has not been created yet. Please contact IT if you need it now.',
+};
+
+async function load() {
+  const r = await api('/api/my-access');
+  if (!r.ok) {
+    content.innerHTML = `<div class="alert err">${escapeHtml(r.data.error || 'Could not load your access. Please reload the page.')}</div>`;
+    return;
+  }
+  const { employee: e, tools } = r.data;
+  const ready = tools.filter(tool => tool.status === 'Active').length;
+  content.innerHTML = `
+    <div class="alert ${ready === tools.length ? 'ok' : 'err'}" style="margin-bottom:20px">${ready} of ${tools.length} tools are ready to use.</div>
+    <div class="card">
+      <h2>My tools</h2>
+      ${tools.map(toolHtml).join('')}
+    </div>
+    <div class="card">
+      <h2>My details</h2>
+      <dl class="details">
+        <div><dt>Name</dt><dd>${escapeHtml(e.full_name)}</dd></div>
+        <div><dt>Position</dt><dd>${escapeHtml(e.position)}</dd></div>
+        <div><dt>Team</dt><dd>${escapeHtml(e.team)}</dd></div>
+        <div><dt>Manager</dt><dd>${escapeHtml(e.manager || '—')}</dd></div>
+        <div><dt>Status</dt><dd>${badge(e.status)}</dd></div>
+      </dl>
+    </div>`;
+}
+
+function toolHtml(tool) {
+  const channels = tool.channels ? `<span class="muted"> in ${escapeHtml(tool.channels.split(',').join(', '))}</span>` : '';
+  return `
+    <div class="platform">
+      <span class="name">${escapeHtml(tool.platform)}</span>
+      ${badge(tool.status)}
+      <div>
+        <strong>${escapeHtml(tool.identifier)}</strong>${channels}
+        <div class="muted">${escapeHtml(EXPLAIN[tool.status])}</div>
+      </div>
+    </div>`;
+}
+
+renderHeader(['employee']).then(me => { if (me) load(); });
+</script>
+</body>
+</html>

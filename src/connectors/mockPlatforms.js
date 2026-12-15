@@ -74,6 +74,20 @@ function createSlack(employee) {
   return { ok: true, identifier: handle };
 }
 
+// Stops an account being used. reason is 'On Leave' or 'Restricted'.
+function holdAccess(platform, employee, reason) {
+  if (isSwitchedToFail(platform)) return { ok: false, message: `${platform} could not block access: simulated connection error` };
+  db.prepare('INSERT OR IGNORE INTO access_holds (employee_id, platform, reason) VALUES (?, ?, ?)').run(employee.id, platform, reason);
+  return { ok: true };
+}
+
+// Lets an account be used again. Only this reason is removed, so a Restricted account stays Restricted after leave.
+function releaseAccess(platform, employee, reason) {
+  if (isSwitchedToFail(platform)) return { ok: false, message: `${platform} could not give access back: simulated connection error` };
+  db.prepare('DELETE FROM access_holds WHERE employee_id = ? AND platform = ? AND reason = ?').run(employee.id, platform, reason);
+  return { ok: true };
+}
+
 // TODO (Sprint 2): createGitHub, createPayroll, and the "remove account" / "change access" versions.
 
-module.exports = { createGmail, createSlack, slackChannel };
+module.exports = { createGmail, createSlack, holdAccess, releaseAccess, slackChannel };

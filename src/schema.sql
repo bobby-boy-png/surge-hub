@@ -60,6 +60,16 @@ CREATE TABLE IF NOT EXISTS mock_accounts (
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Accounts that exist but cannot be used right now.
+-- 'On Leave' = paused while the employee is on leave. 'Restricted' = blocked by IT.
+-- Both can be true at once, so coming back from leave never removes a restriction.
+CREATE TABLE IF NOT EXISTS access_holds (
+  employee_id INTEGER NOT NULL REFERENCES employees(id),
+  platform    TEXT NOT NULL,
+  reason      TEXT NOT NULL CHECK (reason IN ('On Leave','Restricted')),
+  PRIMARY KEY (employee_id, platform, reason)
+);
+
 -- Failure switch for each mock platform (used to test failures and retry)
 CREATE TABLE IF NOT EXISTS mock_settings (
   platform TEXT PRIMARY KEY,

@@ -1,5 +1,30 @@
 # Surge Employee Lifecycle Hub
 
+## Beginner-friendly code guide
+
+The app has three simple parts:
+
+1. **Web pages** are in `public/`. The browser loads an HTML page, calls the API, and writes results into the page.
+2. **API routes** are in `src/routes/`. A route receives a request, reads or changes the database, and sends JSON back.
+3. **Database helpers** are in `src/services/` and `src/connectors/`. They contain repeatable work such as publishing events or creating mock accounts.
+
+When a page stops working, follow the request from the browser page to its route, then to the matching service and database table:
+
+```text
+public/employee.html
+  -> src/routes/employees.js
+  -> src/services/eventService.js
+  -> src/connectors/mockPlatforms.js
+  -> src/db.js / data/hub.db
+```
+
+Useful beginner rules:
+- Start with `server.js` to see how the app is assembled.
+- Read route files as `GET` means read, `POST` means create/action, and `PUT` means update.
+- Route files should stay thin: validate input, ask a service for work, and send a response.
+- Database SQL is stored in `src/schema.sql`; the app opens the database in `src/db.js`.
+- Names from the server must be escaped before being inserted into HTML with `escapeHtml()` in `public/app.js`.
+
 HR adds a new hire once, and the Hub sets them up everywhere else: it publishes a **Hired** event, creates their Gmail (Google Workspace) and Slack accounts, and records what each platform did. IT watches those events and sees any failures.
 
 Built with Node.js, Express and SQLite, with plain HTML/CSS/JS pages (no framework, no build step). The platforms are **mock versions**: nothing real is created in Google or Slack.
@@ -29,12 +54,13 @@ These are **test accounts with a published password**. Do not put the app on a p
 - `npm run seed`        reset the database to the dummy data: 26 employees in Engineering, HR, IT and Security (**deletes everything** in it first)
 - `npm run seed:empty`  reset to only the 5 logins and the 5 staff behind them (with their Gmail and Slack accounts), no events and no new hires (use this before the manual test cases)
 - `npm run dev`         restart automatically when you change a file
-- `npm test`            run the 43 test cases from the test case document
-- `npm run test:all`    run every automated test (uses temporary databases, never your data)
+- `npm run test`        run all the Sprint 1 tests (every test file except `07-sprint2`)
+- `npm run test:all`    run every automated test, Sprint 2 included (uses temporary databases, never your data)
 
 ### Settings (environment variables)
-- `PORT`     the port to listen on (default `3000`)
-- `DB_FILE`  where the database file lives (default `data/hub.db`). Point it at a temp file to test without touching your real data.
+- `PORT`             the port to listen on (default `3000`)
+- `DB_FILE`          where the database file lives (default `data/hub.db`). Point it at a temp file to test without touching your real data.
+- `SESSION_SECRET`   the secret used to sign login sessions (for hosting, set this to a long private value)
 
 ## What each role can do
 **HR** (Employees page)
@@ -141,8 +167,6 @@ Then add a new hire as HR: they stay Pending, the event shows as Failed, and the
 - **Editing does not update accounts.** Changing an employee's team does not move them to the new Slack channel (that needs the role-change event).
 
 ### Known issues (found in review, not fixed yet)
-- A request without a JSON body to `POST /api/auth/login` or `POST /api/mock/:platform/fail` returns a 500 error instead of a 400.
-- An unknown `/api/...` address returns an HTML "not found" page instead of JSON.
 - A leaver's own Hub login is not switched off: they can still log in and see that their accounts are removed.
 - The manager dropdown only lists Active employees, but the API also accepts Pending and On Leave employees as a manager.
 - Name search treats `%` and `_` as wildcards (searching `%` matches everyone).

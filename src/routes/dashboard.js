@@ -4,7 +4,10 @@ const { requireRole } = require('../middleware');
 
 // GET /api/dashboard  (how many events there are, in total and per status)
 router.get('/', requireRole('it'), (req, res) => {
-  const countEvents = status => db.prepare('SELECT COUNT(*) AS n FROM events WHERE overall_status = ?').get(status).n;
+  function countEvents(status) {
+    return db.prepare('SELECT COUNT(*) AS n FROM events WHERE overall_status = ?').get(status).n;
+  }
+
   res.json({
     total: db.prepare('SELECT COUNT(*) AS n FROM events').get().n,
     successful: countEvents('Success'),
